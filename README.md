@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/screenshots/lumiere_logo.jpg" width="110" alt="Lumiere 3D Cinema Logo" />
+</p>
+
 # 🎬 Lumiere — Immersive 3D Cinema Ticket Booking Platform
 
 A full-stack luxury movie ticket booking platform that lets customers **step inside a photorealistic 3D cinema auditorium before booking seats**, watch live movie trailers/teasers projected directly onto the giant CinemaScope screen, inspect eye-level sightlines from any chair, lock seats atomically in real time, and confirm bookings with digital QR tickets.
@@ -46,9 +50,12 @@ A full-stack luxury movie ticket booking platform that lets customers **step ins
 - Includes a **Live 3D Auditorium Monitor** tab inside the Admin Dashboard.
 
 ### 📱 Flutter Mobile Application (`mobile/`)
-- Clean Architecture, feature-first layout with **Riverpod**, **GoRouter**, **Dio**, **Supabase Flutter**, **WebView JavaScript Bridge**, and **`qr_flutter`**.
-- Luxury dark obsidian, velvet burgundy, and champagne gold design system.
-- Screens: Splash, Auth, Home (carousel, search, genre chips, now showing / upcoming), Movie Details, Cinema & Showtime Selection, Interactive 3D Auditorium WebView + **Accessible 2D Seat Map fallback**, Booking Summary (live hold timer + Razorpay order flow), and Digital QR Tickets.
+- Clean Architecture, feature-first layout with **Riverpod**, **GoRouter**, **Dio**, **Supabase Flutter**, **WebView JavaScript Bridge**, **`shared_preferences`**, and **`qr_flutter`**.
+- **Bespoke Lumiere emblem logo**, 3-slide **Onboarding intro**, **Email/Phone/Guest Login**, **Location-Based Theaters** (Hyderabad, Mumbai, Bengaluru, Delhi NCR, Chennai, Visakhapatnam, Kolkata), and **Settings & Profile** (edit session, theme toggle, city picker, 3D quality tier, alerts, cache reset).
+- **Full Dark & Light Mode support** (`AppTheme.dark()` obsidian/burgundy/gold & `AppTheme.light()` warm ivory/pearl/burgundy) persisted across restarts.
+- **Floating Foggy/Smoky Pill Navigation Bar** (`FoggyPillNavBar`) with frosted `BackdropFilter` blur and soft rising mist gradient veil.
+- **Latest December 2026 theatrical lineup** (`Avengers: Doomsday`, `Dune: Part Three`, `King`, `Vrushakarma`, `Eetha`, `Maatrubhumi: May War Rest in Peace`, `Irandu Vaanam`, `Jumanji: Open World`).
+- Tapping **`BOOK TICKETS IN 3D HALL`** jumps **directly into the interactive 3D Blender cinema auditorium** with live showtime selection, seat holds, fare summary, and scannable QR tickets.
 
 ### 🛡️ Backend & Payments (`backend/`)
 - **14 PostgreSQL tables** with strict Row Level Security (RLS) and triggers (`provision_show_seats`, `handle_new_auth_user`).

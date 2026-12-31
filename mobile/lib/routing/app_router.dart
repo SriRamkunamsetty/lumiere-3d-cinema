@@ -3,11 +3,12 @@ import 'package:go_router/go_router.dart';
 import '../features/authentication/presentation/auth_screen.dart';
 import '../features/booking/presentation/booking_summary_screen.dart';
 import '../features/cinema_3d/presentation/cinema_3d_screen.dart';
-import '../features/home/presentation/home_screen.dart';
 import '../features/movies/presentation/movie_details_screen.dart';
+import '../features/onboarding/presentation/onboarding_screen.dart';
 import '../features/showtimes/presentation/showtime_selection_screen.dart';
 import '../features/tickets/presentation/ticket_screen.dart';
 import '../shared/models/cinema_models.dart';
+import '../shared/widgets/main_shell.dart';
 
 final appRouter = GoRouter(
   initialLocation: '/',
@@ -17,12 +18,16 @@ final appRouter = GoRouter(
       builder: (_, __) => const SplashScreen(),
     ),
     GoRoute(
+      path: '/onboarding',
+      builder: (_, __) => const OnboardingScreen(),
+    ),
+    GoRoute(
       path: '/auth',
       builder: (_, __) => const AuthScreen(),
     ),
     GoRoute(
       path: '/home',
-      builder: (_, __) => const HomeScreen(),
+      builder: (_, __) => const MainShell(),
     ),
     GoRoute(
       path: '/movie/:id',

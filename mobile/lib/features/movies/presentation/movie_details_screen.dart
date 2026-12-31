@@ -125,9 +125,41 @@ class MovieDetailsScreen extends StatelessWidget {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.md),
-          child: ElevatedButton(
-            onPressed: () => context.push('/showtimes/${movie.id}', extra: movie),
-            child: const Text('BOOK TICKETS'),
+          child: ElevatedButton.icon(
+            icon: const Icon(Icons.view_in_ar_rounded, size: 20),
+            label: const Text('BOOK TICKETS IN 3D HALL'),
+            onPressed: () {
+              // Jump straight into the interactive 3D Blender cinema hall with a live default showtime!
+              final now = DateTime.now();
+              final day = DateTime(now.year, now.month, now.day + 1);
+              final quickShow = Showtime(
+                id: 'show-1930',
+                movieId: movie.id,
+                hall: const CinemaHall(
+                  id: 'local-hall-1',
+                  cinemaId: 'local-cinema-1',
+                  name: 'Audi 1 — Grand Premiere (3D)',
+                  auditoriumType: 'luxury',
+                  totalSeats: 68,
+                  screenAspectRatio: 2.39,
+                ),
+                cinema: const Cinema(
+                  id: 'local-cinema-1',
+                  name: 'Lumiere Royale',
+                  city: 'Hyderabad',
+                  address: 'Interactive 3D Blender Auditorium',
+                  amenities: ['Dolby Atmos', 'Laser 4K', 'Luxury Sofas'],
+                ),
+                language: movie.languages.isNotEmpty ? movie.languages.first : 'English',
+                format: movie.formats.isNotEmpty ? movie.formats.first : 'IMAX 3D',
+                startsAt: DateTime(day.year, day.month, day.day, 19, 30),
+                endsAt: DateTime(day.year, day.month, day.day, 22, 0),
+                convenienceFeePaise: 3500,
+                taxRatePercent: 18,
+                holdDurationSeconds: 300,
+              );
+              context.push('/cinema-3d', extra: {'movie': movie, 'showtime': quickShow});
+            },
           ),
         ),
       ),

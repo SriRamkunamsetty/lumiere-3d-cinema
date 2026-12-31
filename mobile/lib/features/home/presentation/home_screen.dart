@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/models/cinema_models.dart';
 import '../../../shared/providers/app_providers.dart';
+import '../../../shared/widgets/lumiere_logo.dart';
+import '../../cinemas/presentation/nearby_cinemas_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -13,43 +15,59 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final moviesAsync = ref.watch(moviesProvider);
     final city = ref.watch(selectedCityProvider);
+    final nearby = ref.watch(nearbyCinemasProvider);
     final genre = ref.watch(selectedGenreFilterProvider);
     final query = ref.watch(movieSearchQueryProvider);
-    final repo = ref.read(cinemaRepositoryProvider);
+    final isDark = context.isDark;
 
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        title: Row(
           children: [
-            const Text(
-              'LUMIERE',
-              style: TextStyle(letterSpacing: 4, fontSize: 15, color: AppColors.gold, fontWeight: FontWeight.w700),
-            ),
-            Row(
+            const LumiereLogo(size: 34, showGlow: false),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.location_on_outlined, size: 13, color: AppColors.textSecondary),
-                const SizedBox(width: 2),
-                Text(city, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                Text(
+                  'LUMIERE',
+                  style: TextStyle(
+                    letterSpacing: 3.4,
+                    fontSize: 14,
+                    color: context.accentGold,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                InkWell(
+                  onTap: () => showCityPickerSheet(context, ref),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.location_on_rounded, size: 12, color: context.accentGold),
+                      const SizedBox(width: 2),
+                      Text(
+                        '$city ▾',
+                        style: TextStyle(fontSize: 11.5, color: context.mutedText, fontWeight: FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ],
         ),
         actions: [
           IconButton(
-            tooltip: 'My Tickets',
-            icon: const Icon(Icons.confirmation_number_outlined),
-            onPressed: () => context.push('/tickets'),
-          ),
-          IconButton(
-            tooltip: repo.currentUser == null ? 'Sign In' : 'Profile',
-            icon: const Icon(Icons.person_outline_rounded),
-            onPressed: () => context.push(repo.currentUser == null ? '/auth' : '/tickets'),
+            tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+            icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+            onPressed: () => ref
+                .read(themeModeProvider.notifier)
+                .setMode(isDark ? ThemeMode.light : ThemeMode.dark),
           ),
         ],
       ),
       body: moviesAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.gold)),
+        loading: () => Center(child: CircularProgressIndicator(color: context.accentGold)),
         error: (err, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -60,59 +78,36 @@ class HomeScreen extends ConsumerWidget {
           final filtered = allMovies.where((m) {
             final matchesQuery = query.isEmpty ||
                 m.title.toLowerCase().contains(query.toLowerCase()) ||
-                m.genres.any((g) => g.toLowerCase().contains(query.toLowerCase()));
+                m.genres.any((g) => g.toLowerCase().contains(query.toLowerCase())) ||
+                m.languages.any((l) => l.toLowerCase().contains(query.toLowerCase()));
             final matchesGenre = genre == 'All' || m.genres.contains(genre);
             return matchesQuery && matchesGenre;
           }).toList();
 
           final featured = allMovies.where((m) => m.isFeatured).toList();
           final nowShowing = filtered.where((m) => m.status == 'now_showing').toList();
-          final upcoming = filtered.where((m) => m.status == 'upcoming').toList();
+          final trending = filtered.where((m) => m.isTrending).toList();
           final genres = ['All', ...{for (final m in allMovies) ...m.genres}];
 
           return ListView(
-            padding: const EdgeInsets.only(bottom: 32),
+            padding: const EdgeInsets.only(bottom: 120),
             children: [
-              if (!repo.isConfigured)
-                Container(
-                  margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceElevated,
-                    borderRadius: BorderRadius.circular(AppRadii.sm),
-                    border: Border.all(color: AppColors.gold.withValues(alpha: 0.4)),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.info_outline, size: 16, color: AppColors.gold),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Showing sample catalog preview. Tap any movie to preview details or launch the 3D hall.',
-                          style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
               // Search Bar
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
                 child: TextField(
                   onChanged: (v) => ref.read(movieSearchQueryProvider.notifier).state = v,
-                  decoration: const InputDecoration(
-                    hintText: 'Search movies, genres...',
-                    prefixIcon: Icon(Icons.search_rounded, color: AppColors.goldMuted),
+                  decoration: InputDecoration(
+                    hintText: 'Search Avengers, Dune, King, Vrushakarma...',
+                    prefixIcon: Icon(Icons.search_rounded, color: context.accentGold),
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
 
               // Featured Hero Carousel
               if (featured.isNotEmpty)
                 SizedBox(
-                  height: 220,
+                  height: 224,
                   child: PageView.builder(
                     controller: PageController(viewportFraction: 0.88),
                     itemCount: featured.length,
@@ -123,25 +118,25 @@ class HomeScreen extends ConsumerWidget {
                   ),
                 ),
 
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
 
               // Genre Chips
               SizedBox(
                 height: 36,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                   itemCount: genres.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 8),
                   itemBuilder: (context, idx) {
                     final g = genres[idx];
                     final active = g == genre;
                     return ChoiceChip(
-                      label: Text(g, style: const TextStyle(fontSize: 12)),
+                      label: Text(g, style: TextStyle(fontSize: 12, color: active ? Colors.white : null)),
                       selected: active,
                       selectedColor: AppColors.burgundy,
-                      backgroundColor: AppColors.surface,
-                      side: BorderSide(color: active ? AppColors.gold : AppColors.hairline),
+                      backgroundColor: context.cardBg,
+                      side: BorderSide(color: active ? AppColors.gold : context.borderCol),
                       onSelected: (_) => ref.read(selectedGenreFilterProvider.notifier).state = g,
                     );
                   },
@@ -150,18 +145,18 @@ class HomeScreen extends ConsumerWidget {
 
               const SizedBox(height: 22),
 
-              // Now Showing Section
+              // Now Showing (Dec 2026 theatrical lineup)
               _SectionHeader(
                 title: 'Now Showing',
-                subtitle: 'Experience in interactive 3D',
+                subtitle: 'Dec 2026 theatrical releases in $city',
+                actionLabel: '3D Hall →',
                 onAction: () => context.push('/cinema-3d'),
-                actionLabel: 'Explore 3D Hall',
               ),
               SizedBox(
-                height: 268,
+                height: 274,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                   itemCount: nowShowing.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 14),
                   itemBuilder: (context, idx) => _MoviePosterCard(
@@ -171,23 +166,80 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ),
 
-              if (upcoming.isNotEmpty) ...[
+              if (trending.isNotEmpty) ...[
                 const SizedBox(height: 24),
-                const _SectionHeader(title: 'Coming Soon', subtitle: 'Reserve premieres early'),
+                const _SectionHeader(title: 'Box Office Trending', subtitle: 'Tap any title to enter 3D sofa hall'),
                 SizedBox(
-                  height: 268,
+                  height: 274,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                    itemCount: upcoming.length,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: trending.length,
                     separatorBuilder: (_, __) => const SizedBox(width: 14),
                     itemBuilder: (context, idx) => _MoviePosterCard(
-                      movie: upcoming[idx],
-                      onTap: () => context.push('/movie/${upcoming[idx].id}', extra: upcoming[idx]),
+                      movie: trending[idx],
+                      onTap: () => context.push('/movie/${trending[idx].id}', extra: trending[idx]),
                     ),
                   ),
                 ),
               ],
+
+              // Location-Based Nearby Cinemas Strip
+              const SizedBox(height: 24),
+              _SectionHeader(
+                title: 'Theaters in $city',
+                subtitle: 'Based on your selected location',
+                actionLabel: 'Change City',
+                onAction: () => showCityPickerSheet(context, ref),
+              ),
+              SizedBox(
+                height: 112,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: nearby.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 12),
+                  itemBuilder: (context, idx) {
+                    final c = nearby[idx];
+                    return GestureDetector(
+                      onTap: () => context.push('/cinema-3d'),
+                      child: Container(
+                        width: 248,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: context.cardBg,
+                          borderRadius: BorderRadius.circular(AppRadii.md),
+                          border: Border.all(color: context.borderCol),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              c.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              c.address,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11.5, color: context.mutedText),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              c.amenities.take(2).join(' • '),
+                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: context.accentGold),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
             ],
           );
         },
@@ -212,7 +264,7 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, 12),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
@@ -222,14 +274,14 @@ class _SectionHeader extends StatelessWidget {
               children: [
                 Text(title, style: Theme.of(context).textTheme.headlineSmall),
                 if (subtitle != null)
-                  Text(subtitle!, style: const TextStyle(fontSize: 12, color: AppColors.textTertiary)),
+                  Text(subtitle!, style: TextStyle(fontSize: 12, color: context.mutedText)),
               ],
             ),
           ),
           if (actionLabel != null && onAction != null)
             TextButton(
               onPressed: onAction,
-              child: Text(actionLabel!, style: const TextStyle(color: AppColors.gold, fontSize: 12)),
+              child: Text(actionLabel!, style: TextStyle(color: context.accentGold, fontSize: 12, fontWeight: FontWeight.w600)),
             ),
         ],
       ),
@@ -239,7 +291,6 @@ class _SectionHeader extends StatelessWidget {
 
 class _FeaturedBanner extends StatelessWidget {
   const _FeaturedBanner({required this.movie, required this.onTap});
-
   final Movie movie;
   final VoidCallback onTap;
 
@@ -252,7 +303,7 @@ class _FeaturedBanner extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadii.lg),
-          border: Border.all(color: AppColors.gold.withValues(alpha: 0.35)),
+          border: Border.all(color: AppColors.gold.withValues(alpha: 0.42)),
         ),
         child: Stack(
           fit: StackFit.expand,
@@ -260,17 +311,14 @@ class _FeaturedBanner extends StatelessWidget {
             Image.network(
               movie.backdropUrl,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(color: AppColors.surfaceElevated),
+              errorBuilder: (_, __, ___) => Container(color: context.elevBg),
             ),
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.transparent,
-                    AppColors.obsidian.withValues(alpha: 0.92),
-                  ],
+                  colors: [Colors.transparent, AppColors.obsidian.withValues(alpha: 0.92)],
                 ),
               ),
             ),
@@ -283,17 +331,19 @@ class _FeaturedBanner extends StatelessWidget {
                 children: [
                   Text(
                     movie.formats.join(' • ').toUpperCase(),
-                    style: const TextStyle(fontSize: 10, letterSpacing: 1.6, color: AppColors.gold, fontWeight: FontWeight.w600),
+                    style: const TextStyle(fontSize: 10, letterSpacing: 1.6, color: AppColors.gold, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 4),
-                  Text(movie.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                  Text(movie.title, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: Colors.white)),
                   const SizedBox(height: 4),
                   Row(
                     children: [
                       const Icon(Icons.star_rounded, size: 15, color: AppColors.gold),
                       const SizedBox(width: 4),
-                      Text('${movie.rating.toStringAsFixed(1)}  •  ${movie.formattedDuration}',
-                          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                      Text(
+                        '${movie.rating.toStringAsFixed(1)}  •  ${movie.languages.take(2).join(", ")}',
+                        style: const TextStyle(fontSize: 12, color: Colors.white70),
+                      ),
                     ],
                   ),
                 ],
@@ -308,7 +358,6 @@ class _FeaturedBanner extends StatelessWidget {
 
 class _MoviePosterCard extends StatelessWidget {
   const _MoviePosterCard({required this.movie, required this.onTap});
-
   final Movie movie;
   final VoidCallback onTap;
 
@@ -317,7 +366,7 @@ class _MoviePosterCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: SizedBox(
-        width: 146,
+        width: 148,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -327,35 +376,32 @@ class _MoviePosterCard extends StatelessWidget {
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(AppRadii.md),
-                  border: Border.all(color: AppColors.hairline),
+                  border: Border.all(color: context.borderCol),
                 ),
                 child: Image.network(
                   movie.posterUrl,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const ColoredBox(
-                    color: AppColors.surfaceElevated,
-                    child: Icon(Icons.movie_outlined, color: AppColors.goldMuted, size: 36),
+                  errorBuilder: (_, __, ___) => ColoredBox(
+                    color: context.elevBg,
+                    child: Icon(Icons.movie_outlined, color: context.accentGold, size: 36),
                   ),
                 ),
               ),
             ),
             const SizedBox(height: 8),
-            Text(
-              movie.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
-            ),
+            Text(movie.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
             const SizedBox(height: 2),
             Row(
               children: [
-                const Icon(Icons.star_rounded, size: 13, color: AppColors.gold),
+                Icon(Icons.star_rounded, size: 13, color: context.accentGold),
                 const SizedBox(width: 3),
-                Text(
-                  '${movie.rating.toStringAsFixed(1)} • ${movie.genres.first}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                Expanded(
+                  child: Text(
+                    '${movie.rating.toStringAsFixed(1)} • ${movie.genres.first}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, color: context.mutedText),
+                  ),
                 ),
               ],
             ),

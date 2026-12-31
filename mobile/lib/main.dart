@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config/app_config.dart';
 import 'core/theme/app_theme.dart';
 import 'routing/app_router.dart';
+import 'shared/providers/app_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,15 +20,18 @@ Future<void> main() async {
   runApp(const ProviderScope(child: LumiereCinemaApp()));
 }
 
-class LumiereCinemaApp extends StatelessWidget {
+class LumiereCinemaApp extends ConsumerWidget {
   const LumiereCinemaApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeMode = ref.watch(themeModeProvider);
     return MaterialApp.router(
       title: 'Lumiere 3D Cinema',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark(),
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: themeMode,
       routerConfig: appRouter,
     );
   }
