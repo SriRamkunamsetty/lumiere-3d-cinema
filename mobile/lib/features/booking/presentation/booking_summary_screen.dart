@@ -59,6 +59,27 @@ class _BookingSummaryScreenState extends ConsumerState<BookingSummaryScreen> {
       _statusNote = null;
     });
     try {
+      if (!repo.isConfigured) {
+        await repo.confirmLocalBooking(
+          movie: widget.movie,
+          showtime: widget.showtime,
+          seats: widget.seats,
+          pending: widget.pendingBooking,
+        );
+        ref.invalidate(userTicketsProvider);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Preview booking ${widget.pendingBooking.bookingCode} confirmed! Seats marked booked in 3D.',
+              ),
+            ),
+          );
+          context.go('/tickets');
+        }
+        return;
+      }
+
       final order = await repo.createRazorpayOrder(widget.pendingBooking.bookingId);
       // Production flow launches Razorpay Checkout SDK with `order['key_id']` & `order['order_id']`
       // and then calls `repo.verifyRazorpayPayment(...)` with the callback signature.

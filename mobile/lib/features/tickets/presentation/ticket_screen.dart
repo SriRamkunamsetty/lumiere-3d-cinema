@@ -14,36 +14,33 @@ class TicketsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ticketsAsync = ref.watch(userTicketsProvider);
-    final repo = ref.read(cinemaRepositoryProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('My Tickets')),
-      body: !repo.isConfigured || repo.currentUser == null
-          ? const Center(
+      body: ticketsAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.gold)),
+        error: (err, _) => Center(child: Text('Error loading tickets: $err')),
+        data: (tickets) {
+          if (tickets.isEmpty) {
+            return const Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
-                  'Sign in with a configured Supabase backend to view confirmed bookings and digital QR tickets.',
+                  'No tickets booked yet. Select a movie and reserve luxury sofa seats in the 3D auditorium!',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AppColors.textSecondary),
                 ),
               ),
-            )
-          : ticketsAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator(color: AppColors.gold)),
-              error: (err, _) => Center(child: Text('Error loading tickets: $err')),
-              data: (tickets) {
-                if (tickets.isEmpty) {
-                  return const Center(child: Text('No tickets booked yet.'));
-                }
-                return ListView.separated(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  itemCount: tickets.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 16),
-                  itemBuilder: (context, idx) => _DigitalTicketCard(ticket: tickets[idx]),
-                );
-              },
-            ),
+            );
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            itemCount: tickets.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 16),
+            itemBuilder: (context, idx) => _DigitalTicketCard(ticket: tickets[idx]),
+          );
+        },
+      ),
     );
   }
 }

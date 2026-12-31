@@ -22,12 +22,11 @@ A full-stack luxury movie ticket booking platform that lets customers **step ins
 
 ### 🎭 3D Cinema Auditorium (Blender + Three.js)
 - **Architectural-grade luxury auditorium** built in Blender 5.3 with fluted walnut acoustic slat bays, brushed brass pilasters, warm sconces, pleated velvet stage curtains, coffered ceiling with Dolby Atmos pods, circular brass projector lenses, glowing emerald `EXIT` signs, and Art-Deco burgundy carpet.
-- **Optimized for smooth 60 FPS & zero lag:**
-  - Static architecture merged into batched meshes (**225 → 117 meshes**) while keeping all **68 physical seats (`Seat_A1`–`Seat_G8`)** individually selectable.
-  - Procedural 8-octave walnut noise replaced by a fast packed `512×512` wood grain PNG texture (`walnut_grain.png`).
-  - Redundant small light shadow maps disabled (only 2 key shadow casters).
-  - Locked output resolution at **`1920×1080 @ 100%`** with `use_taa_reprojection = False` to prevent blurry orbit ghosting and dynamic resolution shifts.
-  - Default viewport shading set to **Material Preview with scene lights** for fluid, consistent orbiting.
+- **120 FPS target & mobile WebGL optimization:**
+  - All 68 seats upgraded to **smooth sculpted plush luxury sofas** (deep rounded cushions, lumbar bolsters, full upholstered armrests, brass cupholders, and Director's Cut club sofa recliners with extended footrests in Row G).
+  - **Glowing Row Letters (`A`–`G`) & Seat Number Plaques (`A1`–`G8`)** baked into a single shared texture atlas (`seat_row_atlas.png`) with backface culling enabled (`use_backface_culling = True` / `THREE.FrontSide`) so labels read crisply from both front and rear views with zero mirroring.
+  - Static architecture merged into batched meshes (**225 → 119 meshes**), procedural 8-octave walnut noise replaced by a fast packed `512×512` wood grain PNG (`walnut_grain.png`), **single fast shadow caster**, `taa_samples = 4`, `shadow_resolution_scale = 0.5`, and **`use_taa_reprojection = False`** for fluid 120 FPS viewport orbiting and zero resolution shifts.
+  - Live **FPS meter & graphics tier selector (`Eco / Balanced / Ultra`)** built right into `cinema-3d/`.
 - **Live `VideoTexture` cinema screen:** Plays real `.mp4`/`.webm`/`.mov` trailers or admin-uploaded teaser clips directly on `Cinema_Screen` with exact aspect-ratio preservation, timeline seek bar, play/pause, mute/unmute, brightness control, and **real-time dynamic screen bounce lighting** illuminating the walls and seats.
 - **5 wall-clamped camera modes:** `Overview`, `Front`, `Explore`, `Seat Inspection`, and eye-level **`View From Seat`** looking straight at the screen.
 

@@ -26,6 +26,8 @@ const fareTotal = document.getElementById("fare-total")!;
 const fareMeta = document.getElementById("fare-meta")!;
 const bookBtn = document.getElementById("btn-book") as HTMLButtonElement;
 const maxQtySel = document.getElementById("max-qty") as HTMLSelectElement;
+const fpsBadge = document.getElementById("fps-badge")!;
+const qualitySel = document.getElementById("quality-sel") as HTMLSelectElement;
 const modalBackdrop = document.getElementById("modal-backdrop")!;
 const modalContent = document.getElementById("modal-content")!;
 
@@ -147,6 +149,15 @@ const cinema = new CinemaScene(appEl, {
     });
   },
   onNotice: showToast,
+  onFps: (fps) => {
+    fpsBadge.textContent = `${fps} FPS`;
+    fpsBadge.style.color = fps >= 55 ? "#6ee7a8" : fps >= 30 ? "#f6c978" : "#ff8b94";
+  },
+});
+
+qualitySel.addEventListener("change", () => {
+  cinema.setQuality(qualitySel.value as "low" | "medium" | "high");
+  showToast(`Graphics tier: ${qualitySel.options[qualitySel.selectedIndex].text}`);
 });
 
 // Real-time SSE + BroadcastChannel client

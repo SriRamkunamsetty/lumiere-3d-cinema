@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../config/app_config.dart';
@@ -32,12 +35,68 @@ class CinemaRepository {
   }
 
   /// Fetches active upcoming shows for a movie with cinema & hall metadata.
+  /// Falls back to selectable local showtimes synced with `cinema-3d` when Supabase env vars are unset.
   Future<List<Showtime>> fetchShowtimes(String movieId, {String? city}) async {
     final c = _client;
     if (c == null) {
-      throw StateError(
-        'Backend not configured. Provide SUPABASE_URL and SUPABASE_ANON_KEY via --dart-define.',
+      final base = DateTime.now();
+      final day = DateTime(base.year, base.month, base.day + 1);
+      const cinema = Cinema(
+        id: 'local-cinema-1',
+        name: 'Lumiere Flagship — Palladium (Live Preview)',
+        city: 'Mumbai',
+        address: 'Interactive 3D Auditorium • Local Real-Time Sync',
+        amenities: ['Dolby Atmos', 'Laser 4K', 'Luxury Sofas'],
       );
+      const hall = CinemaHall(
+        id: 'local-hall-1',
+        cinemaId: 'local-cinema-1',
+        name: 'Audi 1 — Grand Premiere',
+        auditoriumType: 'luxury',
+        totalSeats: 68,
+        screenAspectRatio: 2.39,
+      );
+      return [
+        Showtime(
+          id: 'show-1615',
+          movieId: movieId,
+          hall: hall,
+          cinema: cinema,
+          language: 'English',
+          format: 'Dolby Atmos',
+          startsAt: DateTime(day.year, day.month, day.day, 16, 15),
+          endsAt: DateTime(day.year, day.month, day.day, 18, 45),
+          convenienceFeePaise: 3500,
+          taxRatePercent: 18,
+          holdDurationSeconds: 300,
+        ),
+        Showtime(
+          id: 'show-1930',
+          movieId: movieId,
+          hall: hall,
+          cinema: cinema,
+          language: 'English',
+          format: 'IMAX 3D',
+          startsAt: DateTime(day.year, day.month, day.day, 19, 30),
+          endsAt: DateTime(day.year, day.month, day.day, 22, 0),
+          convenienceFeePaise: 3500,
+          taxRatePercent: 18,
+          holdDurationSeconds: 300,
+        ),
+        Showtime(
+          id: 'show-2245',
+          movieId: movieId,
+          hall: hall,
+          cinema: cinema,
+          language: 'English',
+          format: 'Luxury Recliner',
+          startsAt: DateTime(day.year, day.month, day.day, 22, 45),
+          endsAt: DateTime(day.year, day.month, day.day + 1, 1, 15),
+          convenienceFeePaise: 3500,
+          taxRatePercent: 18,
+          holdDurationSeconds: 300,
+        ),
+      ];
     }
     final rows = await c
         .from('shows')
@@ -59,7 +118,7 @@ class CinemaRepository {
   Future<List<ShowSeat>> fetchShowSeats(String showId) async {
     final c = _client;
     if (c == null) {
-      throw StateError('Supabase backend must be configured to load real-time seat availability.');
+      return const [];
     }
     final rows = await c
         .from('show_seats')
@@ -167,9 +226,109 @@ class CinemaRepository {
     return Map<String, dynamic>.from(res.data as Map);
   }
 
+  /// Real-time seat sync with local `cinema-3d` SSE server when Supabase isn't configured.
+  Future<PendingBooking> holdSeatsLocal({
+    required String showId,
+    required List<ShowSeat> seats,
+  }) async {
+    final codes = seats.map((s) => s.seatCode).toList();
+    final bookingCode = 'LUM-${DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase().padLeft(8, '0').substring(0, 8)}';
+    try {
+      await _dio.post<dynamic>(
+        '${AppConfig.cinema3dBaseUrl}/api/seats/update',
+        data: {
+          'showId': showId,
+          'seatCodes': codes,
+          'status': 'held',
+          'owner': 'flutter-mobile',
+          'holdSeconds': 300,
+          'bookingCode': bookingCode,
+        },
+      );
+    } catch (_) {
+      // Proceed locally if server unreachable
+    }
+    final subtotal = seats.fold<int>(0, (sum, s) => sum + s.pricePaise);
+    final convenience = seats.length * 3500;
+    final tax = (convenience * 0.18).round();
+    return PendingBooking(
+      bookingId: 'local-${DateTime.now().millisecondsSinceEpoch}',
+      bookingCode: bookingCode,
+      expiresAt: DateTime.now().add(const Duration(minutes: 5)),
+      subtotalPaise: subtotal,
+      convenienceFeePaise: convenience,
+      taxPaise: tax,
+      totalPaise: subtotal + convenience + tax,
+    );
+  }
+
+  Future<void> confirmLocalBooking({
+    required Movie? movie,
+    required Showtime showtime,
+    required List<ShowSeat> seats,
+    required PendingBooking pending,
+  }) async {
+    final codes = seats.map((s) => s.seatCode).toList()..sort();
+    try {
+      await _dio.post<dynamic>(
+        '${AppConfig.cinema3dBaseUrl}/api/seats/update',
+        data: {
+          'showId': showtime.id,
+          'seatCodes': codes,
+          'status': 'booked',
+          'owner': 'flutter-mobile',
+          'bookingCode': pending.bookingCode,
+        },
+      );
+    } catch (_) {}
+
+    final prefs = await SharedPreferences.getInstance();
+    final existing = prefs.getStringList('lumiere_local_tickets') ?? const [];
+    final qrPayload = jsonEncode({
+      'code': pending.bookingCode,
+      'movie': movie?.title ?? 'Lumiere Screening',
+      'show': showtime.id,
+      'seats': codes,
+      'hall': showtime.hall.name,
+    });
+    final item = jsonEncode({
+      'bookingId': pending.bookingId,
+      'bookingCode': pending.bookingCode,
+      'status': 'confirmed',
+      'movieTitle': movie?.title ?? 'Lumiere Screening',
+      'posterUrl': movie?.posterUrl ?? '',
+      'cinemaName': showtime.cinema.name,
+      'hallName': showtime.hall.name,
+      'startsAt': showtime.startsAt.toIso8601String(),
+      'seatCodes': codes,
+      'totalPaise': pending.totalPaise,
+      'qrPayload': qrPayload,
+    });
+    await prefs.setStringList('lumiere_local_tickets', [item, ...existing]);
+  }
+
   Future<List<BookingTicketRecord>> fetchUserTickets() async {
     final c = _client;
-    if (c == null || currentUserId == null) return const [];
+    if (c == null || currentUserId == null) {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getStringList('lumiere_local_tickets') ?? const [];
+      return saved.map((raw) {
+        final m = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+        return BookingTicketRecord(
+          bookingId: m['bookingId'].toString(),
+          bookingCode: m['bookingCode'].toString(),
+          status: m['status'].toString(),
+          movieTitle: m['movieTitle'].toString(),
+          posterUrl: m['posterUrl'].toString(),
+          cinemaName: m['cinemaName'].toString(),
+          hallName: m['hallName'].toString(),
+          startsAt: DateTime.tryParse(m['startsAt'].toString()) ?? DateTime.now(),
+          seatCodes: ((m['seatCodes'] as List?) ?? const []).map((e) => e.toString()).toList(),
+          totalPaise: ((m['totalPaise'] as num?) ?? 0).toInt(),
+          qrPayload: m['qrPayload']?.toString(),
+        );
+      }).toList();
+    }
     final rows = await c
         .from('bookings')
         .select('*, booking_seats(seat_code), tickets(qr_payload), shows(starts_at, movies(title, poster_url), cinema_halls(name, cinemas(name)))')

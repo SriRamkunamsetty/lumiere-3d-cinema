@@ -146,6 +146,14 @@
             <span style="color:var(--gold);font-size:11px;font-weight:700" id="sync-badge">LIVE SYNC</span>
             <span id="now-playing" style="color:var(--muted);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Trailer Ready</span>
           </div>
+          <div class="pill-card" title="Real-time WebGL FPS & quality tier">
+            <span id="fps-badge" style="color:#6ee7a8;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums">-- FPS</span>
+            <select id="quality-sel" style="background:#1c1926;color:#fff;border:1px solid var(--border);border-radius:6px;padding:1px 6px;font-size:10.5px">
+              <option value="low">Eco</option>
+              <option value="medium" selected>Balanced</option>
+              <option value="high">Ultra</option>
+            </select>
+          </div>
         </div>
         <div class="top-right interactive show-strip">
           <button class="show-chip" data-show="show-1615">04:15 PM</button>

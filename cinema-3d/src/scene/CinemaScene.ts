@@ -28,6 +28,7 @@ export interface SceneCallbacks {
   ) => void;
   onCameraMode?: (mode: CameraMode) => void;
   onNotice?: (message: string) => void;
+  onFps?: (fps: number) => void;
 }
 
 export class CinemaScene {
@@ -51,6 +52,8 @@ export class CinemaScene {
   private hallName = "Audi 1 — Grand Premiere";
   private callbacks: SceneCallbacks;
   private lastInspectedSeat: ManagedSeat | null = null;
+  private fpsFrames = 0;
+  private fpsLastTime = performance.now();
 
   constructor(container: HTMLElement, callbacks: SceneCallbacks = {}) {
     this.container = container;
@@ -177,6 +180,15 @@ export class CinemaScene {
           const m = obj as THREE.Mesh;
           if (obj.name.startsWith("Riser_") || obj.name === "Hall_Floor_Base" || obj.name.startsWith("Stage_")) {
             m.receiveShadow = true;
+          }
+          // Enforce FrontSide culling on seat/row plaques so front & back labels never mirror through each other
+          if (obj.name === "Seat_Number_Plaques" || obj.name === "Row_Aisle_Markers") {
+            const mat = m.material;
+            if (Array.isArray(mat)) {
+              mat.forEach((mm) => (mm.side = THREE.FrontSide));
+            } else if (mat) {
+              mat.side = THREE.FrontSide;
+            }
           }
         }
       });
@@ -488,6 +500,16 @@ export class CinemaScene {
       this.quality.preset.dynamicScreenLight,
     );
     this.renderer.render(this.scene, this.camera);
+
+    // Lightweight FPS telemetry (emits twice per second)
+    this.fpsFrames += 1;
+    const now = performance.now();
+    if (now - this.fpsLastTime >= 500) {
+      const fps = Math.round((this.fpsFrames * 1000) / (now - this.fpsLastTime));
+      this.callbacks.onFps?.(fps);
+      this.fpsFrames = 0;
+      this.fpsLastTime = now;
+    }
   };
 
   dispose(): void {

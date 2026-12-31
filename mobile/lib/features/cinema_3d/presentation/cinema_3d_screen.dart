@@ -236,28 +236,29 @@ class _Cinema3DScreenState extends ConsumerState<Cinema3DScreen> {
     final show = widget.showtime;
     final repo = ref.read(cinemaRepositoryProvider);
 
-    if (show == null || !repo.isConfigured) {
+    if (show == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Preview mode: Connect Supabase backend and choose a live showtime to lock seats & pay.',
-          ),
-        ),
+        const SnackBar(content: Text('Please pick a showtime first to lock seats.')),
       );
       return;
     }
 
-    if (repo.currentUser == null) {
+    if (repo.isConfigured && repo.currentUser == null) {
       context.push('/auth');
       return;
     }
 
     setState(() => _isHoldingSeats = true);
     try {
-      final pending = await repo.holdSeats(
-        showId: show.id,
-        seatIds: _selectedBySeatId.keys.toList(),
-      );
+      final pending = repo.isConfigured
+          ? await repo.holdSeats(
+              showId: show.id,
+              seatIds: _selectedBySeatId.keys.toList(),
+            )
+          : await repo.holdSeatsLocal(
+              showId: show.id,
+              seats: _selectedBySeatId.values.toList(),
+            );
       if (!mounted) return;
       context.push('/booking-summary', extra: {
         'movie': widget.movie,
