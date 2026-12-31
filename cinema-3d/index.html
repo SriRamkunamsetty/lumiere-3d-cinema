@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Lumiere — 3D Cinema Ticket Booking</title>
+    <style>
+      :root {
+        --bg: #08070b;
+        --surface: rgba(16, 14, 21, 0.86);
+        --surface-solid: #14121b;
+        --border: rgba(212, 175, 102, 0.28);
+        --gold: #d4af66;
+        --burgundy: #8b1e33;
+        --burgundy-bright: #b02843;
+        --text: #f5f2ec;
+        --muted: rgba(245, 242, 236, 0.65);
+        --green: #2d9b64;
+        --blue: #2c8cff;
+        --amber: #d99226;
+        --red: #b32f3b;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+      html, body, #canvas-host { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, sans-serif; }
+      canvas { display: block; touch-action: none; }
+
+      #loader {
+        position: fixed; inset: 0; z-index: 60;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+        background: radial-gradient(circle at center, #241018 0%, #08070b 65%);
+        transition: opacity 0.45s ease, visibility 0.45s ease;
+      }
+      #loader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+      .brand { font-family: Georgia, serif; letter-spacing: 0.28em; font-size: 22px; color: var(--gold); }
+      .bar-wrap { width: 220px; height: 2px; background: rgba(255,255,255,0.12); overflow: hidden; border-radius: 99px; }
+      #loader-bar { width: 15%; height: 100%; background: var(--gold); transition: width 0.2s ease; }
+
+      #hud { position: fixed; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 14px; z-index: 15; }
+      #hud .interactive { pointer-events: auto; }
+      .top-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+      .top-left, .top-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .pill-card {
+        background: var(--surface); border: 1px solid var(--border); backdrop-filter: blur(16px);
+        border-radius: 999px; padding: 7px 14px; font-size: 12px; display: inline-flex; align-items: center; gap: 8px;
+      }
+      .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+      .show-chip {
+        background: var(--surface); border: 1px solid rgba(255,255,255,0.16); color: var(--muted);
+        border-radius: 8px; padding: 6px 10px; font-size: 11px; font-weight: 600; cursor: pointer;
+      }
+      .show-chip.active { border-color: var(--gold); background: rgba(139, 30, 51, 0.55); color: #fff; }
+
+      .bottom-wrap { display: flex; flex-direction: column; gap: 8px; align-items: center; width: 100%; }
+      .controls-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; align-items: center; max-width: 960px; }
+      button.btn {
+        background: var(--surface); border: 1px solid rgba(255,255,255,0.16); color: var(--text);
+        backdrop-filter: blur(12px); border-radius: 999px; padding: 7px 13px; font-size: 11.5px;
+        font-weight: 500; cursor: pointer; transition: border-color 0.2s, background 0.2s;
+      }
+      button.btn:hover, button.btn.active { border-color: var(--gold); background: rgba(139, 30, 51, 0.62); color: #fff; }
+      button.btn.gold { border-color: var(--gold); color: var(--gold); }
+      button.btn.primary { background: linear-gradient(135deg, #a6263f, #7a182b); border: 1px solid rgba(212,175,102,0.55); color: #fff; font-weight: 700; padding: 10px 22px; font-size: 13px; }
+      button.btn.primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+      /* BookMyShow / District-style floating booking bar */
+      #booking-sheet {
+        width: min(920px, 100%);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        backdrop-filter: blur(20px);
+        border-radius: 18px;
+        padding: 12px 16px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+      }
+      .seat-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+      .seat-chip {
+        display: inline-flex; align-items: center; gap: 5px;
+        background: rgba(44, 140, 255, 0.18); border: 1px solid rgba(44, 140, 255, 0.65);
+        color: #d8ecff; font-size: 11px; font-weight: 600; border-radius: 6px; padding: 3px 8px;
+      }
+      .seat-chip button { background: none; border: none; color: #fff; cursor: pointer; font-size: 12px; line-height: 1; }
+      .legend {
+        display: flex; flex-wrap: wrap; gap: 12px; padding: 5px 14px; border-radius: 999px;
+        background: var(--surface); border: 1px solid rgba(255,255,255,0.1); font-size: 10.5px; color: var(--muted);
+      }
+      .legend span { display: inline-flex; align-items: center; gap: 5px; }
+      .sw { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+      .sw.av { background: var(--green); } .sw.se { background: var(--blue); } .sw.he { background: var(--amber); } .sw.bo { background: var(--red); } .sw.un { background: #4a4d55; }
+
+      .seek-row { display: inline-flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid rgba(255,255,255,0.14); border-radius: 999px; padding: 5px 12px; font-size: 11px; color: var(--muted); }
+      input[type="range"] { accent-color: var(--gold); cursor: pointer; }
+      #seek-bar { width: 110px; }
+      #brightness { width: 64px; }
+
+      /* Checkout & QR Ticket Modal */
+      #modal-backdrop {
+        position: fixed; inset: 0; z-index: 50; background: rgba(4, 3, 6, 0.78); backdrop-filter: blur(8px);
+        display: none; align-items: center; justify-content: center; padding: 16px;
+      }
+      #modal-backdrop.open { display: flex; }
+      .modal-card {
+        width: min(440px, 100%); background: var(--surface-solid); border: 1px solid var(--border);
+        border-radius: 20px; padding: 22px; box-shadow: 0 28px 64px rgba(0,0,0,0.7);
+      }
+      .modal-card h2 { font-size: 19px; margin-bottom: 4px; }
+      .fare-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); padding: 6px 0; }
+      .fare-row.total { border-top: 1px solid rgba(255,255,255,0.12); margin-top: 6px; padding-top: 10px; color: #fff; font-weight: 700; font-size: 16px; }
+      .timer-banner { margin: 12px 0; padding: 9px 12px; border-radius: 10px; background: rgba(217,146,38,0.15); border: 1px solid var(--amber); font-size: 12px; font-weight: 600; color: #f6c978; display: flex; justify-content: space-between; }
+      .qr-box { background: #fff; padding: 12px; border-radius: 12px; width: fit-content; margin: 14px auto; }
+
+      #toast {
+        position: fixed; top: 68px; left: 50%; transform: translateX(-50%) translateY(-8px);
+        background: rgba(18, 16, 22, 0.96); border: 1px solid var(--gold); color: var(--text);
+        padding: 9px 18px; border-radius: 999px; font-size: 12px; opacity: 0; pointer-events: none;
+        transition: opacity 0.25s, transform 0.25s; z-index: 55;
+      }
+      #toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+      #hud.compact #booking-sheet, #hud.compact .legend, #hud.compact .show-strip { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="canvas-host"></div>
+
+    <div id="loader">
+      <div class="brand">LUMIERE</div>
+      <div style="font-size: 12px; color: rgba(255,255,255,0.62)">Entering 3D Auditorium...</div>
+      <div class="bar-wrap"><div id="loader-bar"></div></div>
+    </div>
+
+    <div id="toast"></div>
+    <input id="video-upload-input" type="file" accept="video/mp4,video/webm,video/quicktime" style="display:none" />
+
+    <div id="hud">
+      <div class="top-bar">
+        <div class="top-left interactive">
+          <div class="pill-card">
+            <span class="live-dot"></span>
+            <strong id="hall-label" style="font-weight:600">Audi 1 — Grand Premiere</strong>
+          </div>
+          <div class="pill-card">
+            <span style="color:var(--gold);font-size:11px;font-weight:700" id="sync-badge">LIVE SYNC</span>
+            <span id="now-playing" style="color:var(--muted);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Trailer Ready</span>
+          </div>
+        </div>
+        <div class="top-right interactive show-strip">
+          <button class="show-chip" data-show="show-1615">04:15 PM</button>
+          <button class="show-chip active" data-show="show-1930">07:30 PM</button>
+          <button class="show-chip" data-show="show-2245">10:45 PM</button>
+          <button class="btn gold" id="btn-upload-video" title="Upload teaser or video clip directly onto the 3D cinema screen">↑ Upload Video</button>
+        </div>
+      </div>
+
+      <div class="bottom-wrap">
+        <div class="controls-strip interactive">
+          <button class="btn active" data-cam="overview">Overview</button>
+          <button class="btn" data-cam="front">Front</button>
+          <button class="btn" data-cam="free">Explore</button>
+          <button class="btn" id="btn-view">View From Seat</button>
+          <button class="btn" id="btn-best">Best Seats</button>
+          <button class="btn" id="btn-play">▶ Play</button>
+          <button class="btn" id="btn-mute">🔇 Unmute</button>
+          <div class="seek-row">
+            <span id="time-label">0:00</span>
+            <input id="seek-bar" type="range" min="0" max="100" value="0" />
+          </div>
+          <div class="seek-row" title="Screen Brightness">
+            ☀ <input id="brightness" type="range" min="0.4" max="1.6" step="0.05" value="1.05" />
+          </div>
+        </div>
+
+        <div id="booking-sheet" class="interactive">
+          <div style="flex:1;min-width:220px">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <strong id="sel-title" style="font-size:14px">Tap any seat in 3D to select</strong>
+              <label style="font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:4px">
+                Max:
+                <select id="max-qty" style="background:#1c1926;color:#fff;border:1px solid var(--border);border-radius:6px;padding:2px 6px;font-size:11px">
+                  <option value="2">2</option>
+                  <option value="4">4</option>
+                  <option value="6" selected>6</option>
+                  <option value="10">10</option>
+                </select>
+              </label>
+            </div>
+            <div id="sel-chips" class="seat-chips"></div>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:14px">
+            <div style="text-align:right">
+              <div id="fare-total" style="font-size:18px;font-weight:700;color:var(--gold)">₹0</div>
+              <div id="fare-meta" style="font-size:10.5px;color:var(--muted)">Includes fee + GST at checkout</div>
+            </div>
+            <button id="btn-book" class="btn primary" disabled>Select Seats</button>
+          </div>
+        </div>
+
+        <div class="legend interactive" aria-label="Seat status legend">
+          <span><i class="sw av"></i>Available</span>
+          <span><i class="sw se"></i>Selected</span>
+          <span><i class="sw he"></i>Held (5m)</span>
+          <span><i class="sw bo"></i>Booked</span>
+          <span><i class="sw un"></i>Unavailable</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Real-Time Checkout & Digital Ticket Modal -->
+    <div id="modal-backdrop">
+      <div class="modal-card" id="modal-content"></div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

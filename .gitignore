@@ -1,0 +1,48 @@
+# Dependencies & package caches
+node_modules/
+**/node_modules/
+.dart_tool/
+**/.dart_tool/
+.packages
+.pub-cache/
+.pub/
+
+# Build outputs
+dist/
+**/dist/
+build/
+**/build/
+*.apk
+*.aab
+*.ipa
+*.dill
+
+# Environment & secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.jks
+*.keystore
+key.properties
+google-services.json
+GoogleService-Info.plist
+
+# Blender backups
+*.blend1
+*.blend2
+
+# Uploaded local test videos (keep directory & manifest excluded)
+cinema-3d/public/videos/*.mp4
+cinema-3d/public/videos/*.webm
+cinema-3d/public/videos/*.mov
+cinema-3d/public/videos/active-trailer.json
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
