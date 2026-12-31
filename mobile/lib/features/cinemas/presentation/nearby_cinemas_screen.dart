@@ -5,74 +5,160 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/providers/app_providers.dart';
 
+/// District-inspired full-screen Location picker (search + popular city cards + full list)
 Future<void> showCityPickerSheet(BuildContext context, WidgetRef ref) {
-  final current = ref.read(selectedCityProvider);
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: context.cardBg,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: context.borderCol,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text('Select Your Location', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            Text(
-              'Theaters, showtimes, and 3D halls update based on your city.',
-              style: TextStyle(fontSize: 12.5, color: context.mutedText),
-            ),
-            const SizedBox(height: 14),
-            Flexible(
-              child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: kSupportedCities.length,
-                itemBuilder: (_, i) {
-                  final c = kSupportedCities[i];
-                  final active = c == current;
-                  final count = (kCityCinemas[c] ?? const []).length;
-                  return ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                    leading: Icon(
-                      active ? Icons.location_on_rounded : Icons.location_on_outlined,
-                      color: active ? context.accentGold : context.mutedText,
-                    ),
-                    title: Text(
-                      c,
-                      style: TextStyle(
-                        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                      ),
-                    ),
-                    subtitle: Text('$count nearby cinema(s)', style: TextStyle(fontSize: 11.5, color: context.mutedText)),
-                    trailing: active ? Icon(Icons.check_circle_rounded, color: context.accentGold) : null,
-                    onTap: () {
-                      ref.read(selectedCityProvider.notifier).setCity(c);
-                      Navigator.pop(ctx);
-                    },
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
+    isScrollControlled: true,
+    backgroundColor: context.bg,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (ctx) => _CityPickerSheet(ref: ref),
   );
+}
+
+class _CityPickerSheet extends StatefulWidget {
+  const _CityPickerSheet({required this.ref});
+  final WidgetRef ref;
+
+  @override
+  State<_CityPickerSheet> createState() => _CityPickerSheetState();
+}
+
+class _CityPickerSheetState extends State<_CityPickerSheet> {
+  String _query = '';
+
+  static const _popular = [
+    ('Hyderabad', Icons.account_balance_rounded),
+    ('Ongole', Icons.location_city_rounded),
+    ('Mumbai', Icons.apartment_rounded),
+    ('Bengaluru', Icons.domain_rounded),
+    ('Delhi NCR', Icons.museum_rounded),
+    ('Chennai', Icons.temple_hindu_rounded),
+  ];
+
+  static const _allCities = [
+    'Bengaluru', 'Chennai', 'Delhi NCR', 'Guntur', 'Hyderabad',
+    'Kakinada', 'Kolkata', 'Kurnool', 'Mumbai', 'Nellore',
+    'Ongole', 'Rajahmundry', 'Tirupati', 'Vijayawada', 'Visakhapatnam',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final current = widget.ref.watch(selectedCityProvider);
+    final filtered = _allCities
+        .where((c) => _query.isEmpty || c.toLowerCase().contains(_query.toLowerCase()))
+        .toList();
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.85,
+      maxChildSize: 0.95,
+      builder: (_, scrollCtrl) => ListView(
+        controller: scrollCtrl,
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+        children: [
+          Row(
+            children: [
+              IconButton(icon: const Icon(Icons.keyboard_arrow_down_rounded), onPressed: () => Navigator.pop(context)),
+              const Text('Location', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            onChanged: (v) => setState(() => _query = v),
+            decoration: const InputDecoration(
+              hintText: 'Search city, area or locality',
+              prefixIcon: Icon(Icons.search_rounded),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              gradient: LinearGradient(
+                colors: context.isDark
+                    ? [const Color(0xFF28121B), const Color(0xFF141418)]
+                    : [const Color(0xFFFFE7EE), const Color(0xFFFFF5F8)],
+              ),
+              border: Border.all(
+                color: context.isDark ? const Color(0xFF4A1D2B) : const Color(0xFFFBCAD8),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.map_outlined, color: Color(0xFFE50938), size: 30),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Enable location permissions →', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                      Text('for nearby theaters & showtimes', style: TextStyle(fontSize: 12, color: context.mutedText)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+          const Text('Popular cities', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: 3,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.0,
+            children: _popular.map((p) {
+              final active = current == p.$1;
+              return GestureDetector(
+                onTap: () {
+                  widget.ref.read(selectedCityProvider.notifier).setCity(p.$1);
+                  Navigator.pop(context);
+                },
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: active ? (context.isDark ? const Color(0xFF26262E) : const Color(0xFFEDEDF3)) : context.elevBg,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: active ? context.ink : context.borderCol, width: active ? 1.4 : 1),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(p.$2, size: 28, color: context.ink),
+                      const SizedBox(height: 8),
+                      Text(p.$1, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 22),
+          const Text('All cities', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          ...filtered.map(
+            (c) => Column(
+              children: [
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(c, style: TextStyle(fontWeight: c == current ? FontWeight.w700 : FontWeight.w500)),
+                  trailing: c == current ? Icon(Icons.check_rounded, color: context.ink) : null,
+                  onTap: () {
+                    widget.ref.read(selectedCityProvider.notifier).setCity(c);
+                    Navigator.pop(context);
+                  },
+                ),
+                Divider(height: 1, color: context.borderCol),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class NearbyCinemasScreen extends ConsumerWidget {
@@ -85,11 +171,11 @@ class NearbyCinemasScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Nearby Theaters'),
+        title: const Text('Cinemas'),
         actions: [
           TextButton.icon(
-            icon: Icon(Icons.location_on_outlined, size: 16, color: context.accentGold),
-            label: Text(city, style: TextStyle(color: context.accentGold, fontSize: 12.5)),
+            icon: Icon(Icons.location_on_outlined, size: 17, color: context.ink),
+            label: Text(city, style: TextStyle(color: context.ink, fontWeight: FontWeight.w600)),
             onPressed: () => showCityPickerSheet(context, ref),
           ),
         ],
@@ -109,14 +195,13 @@ class NearbyCinemasScreen extends ConsumerWidget {
                   Row(
                     children: [
                       Container(
-                        width: 42,
-                        height: 42,
+                        width: 44,
+                        height: 44,
                         decoration: BoxDecoration(
-                          color: AppColors.burgundy.withValues(alpha: context.isDark ? 0.45 : 0.12),
+                          color: context.elevBg,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: context.accentGold.withValues(alpha: 0.4)),
                         ),
-                        child: Icon(Icons.theaters_rounded, color: context.accentGold, size: 22),
+                        child: Icon(Icons.theaters_rounded, color: context.ink, size: 22),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -138,25 +223,21 @@ class NearbyCinemasScreen extends ConsumerWidget {
                     children: c.amenities
                         .map(
                           (a) => Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                             decoration: BoxDecoration(
                               color: context.elevBg,
-                              borderRadius: BorderRadius.circular(AppRadii.pill),
-                              border: Border.all(color: context.borderCol),
+                              borderRadius: BorderRadius.circular(999),
                             ),
-                            child: Text(a, style: TextStyle(fontSize: 10.5, color: context.mutedText)),
+                            child: Text(a, style: TextStyle(fontSize: 11, color: context.mutedText, fontWeight: FontWeight.w500)),
                           ),
                         )
                         .toList(),
                   ),
                   const SizedBox(height: 14),
-                  SizedBox(
-                    height: 40,
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.view_in_ar_rounded, size: 17),
-                      label: const Text('EXPLORE 3D AUDITORIUM', style: TextStyle(fontSize: 12)),
-                      onPressed: () => context.push('/cinema-3d'),
-                    ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.view_in_ar_rounded, size: 18),
+                    label: const Text('Enter 3D Auditorium'),
+                    onPressed: () => context.push('/cinema-3d'),
                   ),
                 ],
               ),

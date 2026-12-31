@@ -5,9 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/models/cinema_models.dart';
 import '../../../shared/providers/app_providers.dart';
-import '../../../shared/widgets/lumiere_logo.dart';
+import '../../../shared/widgets/smart_movie_image.dart';
 import '../../cinemas/presentation/nearby_cinemas_screen.dart';
 
+/// District-inspired ultra-clean Pure White / Pure OLED Black Home Screen
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -15,358 +16,341 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final moviesAsync = ref.watch(moviesProvider);
     final city = ref.watch(selectedCityProvider);
-    final nearby = ref.watch(nearbyCinemasProvider);
     final genre = ref.watch(selectedGenreFilterProvider);
-    final query = ref.watch(movieSearchQueryProvider);
     final isDark = context.isDark;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            const LumiereLogo(size: 34, showGlow: false),
-            const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'LUMIERE',
-                  style: TextStyle(
-                    letterSpacing: 3.4,
-                    fontSize: 14,
-                    color: context.accentGold,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                InkWell(
-                  onTap: () => showCityPickerSheet(context, ref),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.location_on_rounded, size: 12, color: context.accentGold),
-                      const SizedBox(width: 2),
-                      Text(
-                        '$city ▾',
-                        style: TextStyle(fontSize: 11.5, color: context.mutedText, fontWeight: FontWeight.w500),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
-            icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
-            onPressed: () => ref
-                .read(themeModeProvider.notifier)
-                .setMode(isDark ? ThemeMode.light : ThemeMode.dark),
-          ),
-        ],
-      ),
-      body: moviesAsync.when(
-        loading: () => Center(child: CircularProgressIndicator(color: context.accentGold)),
-        error: (err, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text('Unable to load movies: $err', textAlign: TextAlign.center),
-          ),
-        ),
-        data: (allMovies) {
-          final filtered = allMovies.where((m) {
-            final matchesQuery = query.isEmpty ||
-                m.title.toLowerCase().contains(query.toLowerCase()) ||
-                m.genres.any((g) => g.toLowerCase().contains(query.toLowerCase())) ||
-                m.languages.any((l) => l.toLowerCase().contains(query.toLowerCase()));
-            final matchesGenre = genre == 'All' || m.genres.contains(genre);
-            return matchesQuery && matchesGenre;
-          }).toList();
+      body: SafeArea(
+        bottom: false,
+        child: moviesAsync.when(
+          loading: () => Center(child: CircularProgressIndicator(color: context.ink)),
+          error: (err, _) => Center(child: Text('Error loading movies: $err')),
+          data: (allMovies) {
+            final filtered = allMovies.where((m) {
+              if (genre == 'All') return true;
+              if (genre == 'Telugu' || genre == 'Hindi' || genre == 'English') {
+                return m.languages.contains(genre);
+              }
+              if (genre == '3D') {
+                return m.formats.any((f) => f.contains('3D') || f.contains('IMAX'));
+              }
+              return m.genres.contains(genre);
+            }).toList();
 
-          final featured = allMovies.where((m) => m.isFeatured).toList();
-          final nowShowing = filtered.where((m) => m.status == 'now_showing').toList();
-          final trending = filtered.where((m) => m.isTrending).toList();
-          final genres = ['All', ...{for (final m in allMovies) ...m.genres}];
+            final nowShowing = allMovies.where((m) => m.status == 'now_showing').toList();
+            final upcoming = allMovies.where((m) => m.status == 'upcoming').toList();
+            final filters = ['All', 'Telugu', 'Hindi', 'English', '3D'];
 
-          return ListView(
-            padding: const EdgeInsets.only(bottom: 120),
-            children: [
-              // Search Bar
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-                child: TextField(
-                  onChanged: (v) => ref.read(movieSearchQueryProvider.notifier).state = v,
-                  decoration: InputDecoration(
-                    hintText: 'Search Avengers, Dune, King, Vrushakarma...',
-                    prefixIcon: Icon(Icons.search_rounded, color: context.accentGold),
-                  ),
-                ),
-              ),
-
-              // Featured Hero Carousel
-              if (featured.isNotEmpty)
-                SizedBox(
-                  height: 224,
-                  child: PageView.builder(
-                    controller: PageController(viewportFraction: 0.88),
-                    itemCount: featured.length,
-                    itemBuilder: (context, idx) => _FeaturedBanner(
-                      movie: featured[idx],
-                      onTap: () => context.push('/movie/${featured[idx].id}', extra: featured[idx]),
-                    ),
-                  ),
-                ),
-
-              const SizedBox(height: 16),
-
-              // Genre Chips
-              SizedBox(
-                height: 36,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: genres.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (context, idx) {
-                    final g = genres[idx];
-                    final active = g == genre;
-                    return ChoiceChip(
-                      label: Text(g, style: TextStyle(fontSize: 12, color: active ? Colors.white : null)),
-                      selected: active,
-                      selectedColor: AppColors.burgundy,
-                      backgroundColor: context.cardBg,
-                      side: BorderSide(color: active ? AppColors.gold : context.borderCol),
-                      onSelected: (_) => ref.read(selectedGenreFilterProvider.notifier).state = g,
-                    );
-                  },
-                ),
-              ),
-
-              const SizedBox(height: 22),
-
-              // Now Showing (Dec 2026 theatrical lineup)
-              _SectionHeader(
-                title: 'Now Showing',
-                subtitle: 'Dec 2026 theatrical releases in $city',
-                actionLabel: '3D Hall →',
-                onAction: () => context.push('/cinema-3d'),
-              ),
-              SizedBox(
-                height: 274,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: nowShowing.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 14),
-                  itemBuilder: (context, idx) => _MoviePosterCard(
-                    movie: nowShowing[idx],
-                    onTap: () => context.push('/movie/${nowShowing[idx].id}', extra: nowShowing[idx]),
-                  ),
-                ),
-              ),
-
-              if (trending.isNotEmpty) ...[
-                const SizedBox(height: 24),
-                const _SectionHeader(title: 'Box Office Trending', subtitle: 'Tap any title to enter 3D sofa hall'),
-                SizedBox(
-                  height: 274,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: trending.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 14),
-                    itemBuilder: (context, idx) => _MoviePosterCard(
-                      movie: trending[idx],
-                      onTap: () => context.push('/movie/${trending[idx].id}', extra: trending[idx]),
-                    ),
-                  ),
-                ),
-              ],
-
-              // Location-Based Nearby Cinemas Strip
-              const SizedBox(height: 24),
-              _SectionHeader(
-                title: 'Theaters in $city',
-                subtitle: 'Based on your selected location',
-                actionLabel: 'Change City',
-                onAction: () => showCityPickerSheet(context, ref),
-              ),
-              SizedBox(
-                height: 112,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: nearby.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 12),
-                  itemBuilder: (context, idx) {
-                    final c = nearby[idx];
-                    return GestureDetector(
-                      onTap: () => context.push('/cinema-3d'),
-                      child: Container(
-                        width: 248,
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: context.cardBg,
-                          borderRadius: BorderRadius.circular(AppRadii.md),
-                          border: Border.all(color: context.borderCol),
+            return CustomScrollView(
+              slivers: [
+                // Top Location Header matching District screenshot
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                    child: Row(
+                      children: [
+                        InkWell(
+                          onTap: () => showCityPickerSheet(context, ref),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Row(
+                            children: [
+                              Icon(Icons.location_on_rounded, size: 24, color: context.ink),
+                              const SizedBox(width: 6),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Text(city, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                                      const SizedBox(width: 2),
+                                      const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
+                                    ],
+                                  ),
+                                  Text(
+                                    'Tap to change city',
+                                    style: TextStyle(fontSize: 11.5, color: context.mutedText),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        const Spacer(),
+                        IconButton(
+                          tooltip: isDark ? 'Light mode' : 'Dark mode',
+                          style: IconButton.styleFrom(
+                            backgroundColor: context.elevBg,
+                          ),
+                          icon: Icon(isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded, size: 19),
+                          onPressed: () => ref
+                              .read(themeModeProvider.notifier)
+                              .setMode(isDark ? ThemeMode.light : ThemeMode.dark),
+                        ),
+                        const SizedBox(width: 6),
+                        InkWell(
+                          onTap: () => ref.read(navTabProvider.notifier).state = 2,
+                          child: CircleAvatar(
+                            radius: 19,
+                            backgroundColor: context.ink,
+                            child: Icon(Icons.person_rounded, size: 20, color: context.bg),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Explore Quick Category Cards (matching screenshot #2)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Explore', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 12),
+                        Row(
                           children: [
-                            Text(
-                              c.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                            _QuickTile(
+                              label: 'Movies',
+                              icon: Icons.movie_creation_rounded,
+                              tint: const Color(0xFF6D4AFF),
+                              onTap: () => ref.read(selectedGenreFilterProvider.notifier).state = 'All',
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              c.address,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 11.5, color: context.mutedText),
+                            const SizedBox(width: 10),
+                            _QuickTile(
+                              label: '3D Hall',
+                              icon: Icons.view_in_ar_rounded,
+                              tint: const Color(0xFFE50938),
+                              onTap: () => context.push('/cinema-3d'),
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              c.amenities.take(2).join(' • '),
-                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: context.accentGold),
+                            const SizedBox(width: 10),
+                            _QuickTile(
+                              label: 'Telugu',
+                              icon: Icons.local_fire_department_rounded,
+                              tint: const Color(0xFFD97706),
+                              onTap: () => ref.read(selectedGenreFilterProvider.notifier).state = 'Telugu',
                             ),
                           ],
                         ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({
-    required this.title,
-    this.subtitle,
-    this.actionLabel,
-    this.onAction,
-  });
-
-  final String title;
-  final String? subtitle;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: Theme.of(context).textTheme.headlineSmall),
-                if (subtitle != null)
-                  Text(subtitle!, style: TextStyle(fontSize: 12, color: context.mutedText)),
-              ],
-            ),
-          ),
-          if (actionLabel != null && onAction != null)
-            TextButton(
-              onPressed: onAction,
-              child: Text(actionLabel!, style: TextStyle(color: context.accentGold, fontSize: 12, fontWeight: FontWeight.w600)),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FeaturedBanner extends StatelessWidget {
-  const _FeaturedBanner({required this.movie, required this.onTap});
-  final Movie movie;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(right: 12),
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadii.lg),
-          border: Border.all(color: AppColors.gold.withValues(alpha: 0.42)),
-        ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.network(
-              movie.backdropUrl,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(color: context.elevBg),
-            ),
-            Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, AppColors.obsidian.withValues(alpha: 0.92)],
-                ),
-              ),
-            ),
-            Positioned(
-              left: 16,
-              right: 16,
-              bottom: 16,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    movie.formats.join(' • ').toUpperCase(),
-                    style: const TextStyle(fontSize: 10, letterSpacing: 1.6, color: AppColors.gold, fontWeight: FontWeight.w700),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(movie.title, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: Colors.white)),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(Icons.star_rounded, size: 15, color: AppColors.gold),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${movie.rating.toStringAsFixed(1)}  •  ${movie.languages.take(2).join(", ")}',
-                        style: const TextStyle(fontSize: 12, color: Colors.white70),
+                ),
+
+                // "Movies in cinemas" large featured portrait cards with Book tickets pill
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Movies in cinemas  ›', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                        Text('Now showing & open for 3D seat bookings', style: TextStyle(fontSize: 12.5, color: context.mutedText)),
+                      ],
+                    ),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 368,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: nowShowing.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 14),
+                      itemBuilder: (context, idx) => _HeroMovieCard(
+                        movie: nowShowing[idx],
+                        onOpenDetails: () => context.push('/movie/${nowShowing[idx].id}', extra: nowShowing[idx]),
+                        onBook3D: () => _openIn3DHall(context, nowShowing[idx], city),
                       ),
-                    ],
+                    ),
+                  ),
+                ),
+
+                // Upcoming movies horizontal strip
+                if (upcoming.isNotEmpty) ...[
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 26, 16, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Upcoming movies  ›', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                          Text('Latest Telugu, Hindi & Hollywood previews', style: TextStyle(fontSize: 12.5, color: context.mutedText)),
+                        ],
+                      ),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: 256,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        itemCount: upcoming.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 12),
+                        itemBuilder: (context, idx) => _GridMovieCard(
+                          movie: upcoming[idx],
+                          onTap: () => context.push('/movie/${upcoming[idx].id}', extra: upcoming[idx]),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
-              ),
-            ),
-          ],
+
+                // "Explore all movies" 2-column grid with filter pills (matching screenshot #4)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 28, 16, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Explore all movies', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          height: 36,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: filters.length,
+                            separatorBuilder: (_, __) => const SizedBox(width: 8),
+                            itemBuilder: (_, idx) {
+                              final f = filters[idx];
+                              final active = f == genre;
+                              return ChoiceChip(
+                                label: Text(
+                                  f,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: active ? (isDark ? Colors.black : Colors.white) : context.ink,
+                                  ),
+                                ),
+                                selected: active,
+                                selectedColor: context.ink,
+                                backgroundColor: context.bg,
+                                side: BorderSide(color: active ? context.ink : context.borderCol),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                                showCheckmark: false,
+                                onSelected: (_) => ref.read(selectedGenreFilterProvider.notifier).state = f,
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
+                  sliver: SliverGrid(
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 14,
+                      childAspectRatio: 0.62,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                      (context, idx) => _GridMovieCard(
+                        movie: filtered[idx],
+                        onTap: () => context.push('/movie/${filtered[idx].id}', extra: filtered[idx]),
+                      ),
+                      childCount: filtered.length,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  void _openIn3DHall(BuildContext context, Movie movie, String city) {
+    final now = DateTime.now();
+    final day = DateTime(now.year, now.month, now.day + 1);
+    final show = Showtime(
+      id: 'show-1930',
+      movieId: movie.id,
+      hall: const CinemaHall(
+        id: 'local-hall-1',
+        cinemaId: 'local-cinema-1',
+        name: 'Audi 1 — Grand Premiere (3D)',
+        auditoriumType: 'luxury',
+        totalSeats: 68,
+        screenAspectRatio: 2.39,
+      ),
+      cinema: Cinema(
+        id: 'local-cinema-1',
+        name: 'Lumiere Royale',
+        city: city,
+        address: 'Interactive 3D Blender Auditorium',
+        amenities: const ['Dolby Atmos', 'Laser 4K', 'Luxury Sofas'],
+      ),
+      language: movie.languages.isNotEmpty ? movie.languages.first : 'Telugu',
+      format: movie.formats.isNotEmpty ? movie.formats.first : '2D',
+      startsAt: DateTime(day.year, day.month, day.day, 19, 30),
+      endsAt: DateTime(day.year, day.month, day.day, 22, 0),
+      convenienceFeePaise: 3500,
+      taxRatePercent: 18,
+      holdDurationSeconds: 300,
+    );
+    context.push('/cinema-3d', extra: {'movie': movie, 'showtime': show});
+  }
+}
+
+class _QuickTile extends StatelessWidget {
+  const _QuickTile({required this.label, required this.icon, required this.tint, required this.onTap});
+  final String label;
+  final IconData icon;
+  final Color tint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            color: context.isDark ? tint.withValues(alpha: 0.14) : tint.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: context.borderCol),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, color: tint, size: 28),
+              const SizedBox(height: 6),
+              Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _MoviePosterCard extends StatelessWidget {
-  const _MoviePosterCard({required this.movie, required this.onTap});
+class _HeroMovieCard extends StatelessWidget {
+  const _HeroMovieCard({
+    required this.movie,
+    required this.onOpenDetails,
+    required this.onBook3D,
+  });
+
   final Movie movie;
-  final VoidCallback onTap;
+  final VoidCallback onOpenDetails;
+  final VoidCallback onBook3D;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: onTap,
+      onTap: onOpenDetails,
       child: SizedBox(
-        width: 148,
+        width: 242,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -375,35 +359,97 @@ class _MoviePosterCard extends StatelessWidget {
                 width: double.infinity,
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(AppRadii.md),
+                  borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: context.borderCol),
                 ),
-                child: Image.network(
-                  movie.posterUrl,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => ColoredBox(
-                    color: context.elevBg,
-                    child: Icon(Icons.movie_outlined, color: context.accentGold, size: 36),
-                  ),
-                ),
+                child: SmartMovieImage(source: movie.posterUrl),
               ),
             ),
-            const SizedBox(height: 8),
-            Text(movie.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-            const SizedBox(height: 2),
+            const SizedBox(height: 10),
             Row(
               children: [
-                Icon(Icons.star_rounded, size: 13, color: context.accentGold),
-                const SizedBox(width: 3),
                 Expanded(
-                  child: Text(
-                    '${movie.rating.toStringAsFixed(1)} • ${movie.genres.first}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11.5, color: context.mutedText),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(movie.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                      Text(
+                        '${movie.certification} | ${movie.languages.first}',
+                        style: TextStyle(fontSize: 12, color: context.mutedText),
+                      ),
+                    ],
                   ),
                 ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: Size.zero,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    side: BorderSide(color: context.ink, width: 1.2),
+                  ),
+                  onPressed: onBook3D,
+                  child: Text('Book tickets', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.ink)),
+                ),
               ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '${(movie.rating * 1.9).toStringAsFixed(1)}k+ are hyped!',
+              style: const TextStyle(fontSize: 11.5, color: AppColors.hypeOrange, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GridMovieCard extends StatelessWidget {
+  const _GridMovieCard({required this.movie, required this.onTap});
+  final Movie movie;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 154,
+        decoration: BoxDecoration(
+          color: context.cardBg,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: context.borderCol),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: SizedBox(
+                width: double.infinity,
+                child: SmartMovieImage(source: movie.posterUrl),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(movie.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${movie.certification} | ${movie.languages.first}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: context.mutedText),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${(movie.rating * 1.4).toStringAsFixed(1)}k+ hyped',
+                    style: const TextStyle(fontSize: 11, color: AppColors.hypeOrange, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

@@ -7,14 +7,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../config/app_config.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../shared/models/cinema_models.dart';
 import '../../../shared/providers/app_providers.dart';
+import '../../../shared/services/local_cinema_server.dart';
 import '../../seat_selection/presentation/accessible_seat_map_view.dart';
 
-/// Signature immersive 3D auditorium screen powered by Three.js inside WebView.
-/// Syncs seat selections & availability bidirectionally with Supabase Realtime.
+/// Signature immersive 3D auditorium screen powered by Three.js + Blender GLB.
+/// Serves `assets/cinema3d/` directly from an embedded loopback HTTP server so it
+/// ALWAYS loads cleanly on any phone with ZERO USB cable or Wi-Fi dependency!
 class Cinema3DScreen extends ConsumerStatefulWidget {
   const Cinema3DScreen({super.key, this.movie, this.showtime});
 
@@ -30,6 +31,7 @@ class _Cinema3DScreenState extends ConsumerState<Cinema3DScreen> {
   RealtimeChannel? _seatChannel;
 
   bool _sceneReady = false;
+  bool _pageLoading = true;
   bool _showAccessible2D = false;
   bool _isHoldingSeats = false;
   bool _trailerPlaying = true;
@@ -46,41 +48,63 @@ class _Cinema3DScreenState extends ConsumerState<Cinema3DScreen> {
   @override
   void initState() {
     super.initState();
-    _initWebView();
+    _initEmbeddedWebView();
     _loadRealtimeInventory();
   }
 
-  void _initWebView() {
-    final base = Uri.parse(AppConfig.cinema3dBaseUrl);
-    final trailerUrl = widget.movie?.primaryTrailer?.videoUrl;
-    final hallName = widget.showtime?.hall.name ?? 'Audi 1 — Grand Premiere';
-    final uri = base.replace(
-      queryParameters: {
-        'embed': '1',
-        'hall': hallName,
-        if (trailerUrl != null && trailerUrl.isNotEmpty) 'trailer': trailerUrl,
-      },
-    );
+  Future<void> _initEmbeddedWebView() async {
+    try {
+      final baseUrl = await LocalCinemaServer.instance.ensureStarted();
+      final hallName = widget.showtime?.hall.name ?? 'Audi 1 — Grand Premiere';
+      final trailerUrl = widget.movie?.primaryTrailer?.videoUrl;
 
-    final ctrl = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(AppColors.obsidian)
-      ..addJavaScriptChannel(
-        'CinemaBridge',
-        onMessageReceived: (msg) => _handleBridgeEvent(msg.message),
-      )
-      ..setNavigationDelegate(
-        NavigationDelegate(
-          onWebResourceError: (err) {
-            if (mounted) {
-              setState(() => _webError = err.description);
-            }
-          },
-          onPageFinished: (_) => _pushInitialCinemaConfig(),
-        ),
-      )
-      ..loadRequest(uri);
-    _webCtrl = ctrl;
+      final uri = Uri.parse(baseUrl).replace(
+        queryParameters: {
+          'embed': '1',
+          'hall': hallName,
+          if (trailerUrl != null && trailerUrl.isNotEmpty) 'trailer': trailerUrl,
+        },
+      );
+
+      final ctrl = WebViewController()
+        ..setJavaScriptMode(JavaScriptMode.unrestricted)
+        ..setBackgroundColor(Colors.black)
+        ..addJavaScriptChannel(
+          'CinemaBridge',
+          onMessageReceived: (msg) => _handleBridgeEvent(msg.message),
+        )
+        ..setOnConsoleMessage((msg) {
+          if (msg.level == JavaScriptLogLevel.error) {
+            debugPrint('[Cinema3D JS ERROR] ${msg.message}');
+          }
+        })
+        ..setNavigationDelegate(
+          NavigationDelegate(
+            onPageFinished: (_) {
+              if (mounted) setState(() => _pageLoading = false);
+              _pushInitialCinemaConfig();
+            },
+            onWebResourceError: (err) {
+              if (err.isForMainFrame == true && mounted) {
+                setState(() {
+                  _pageLoading = false;
+                  _webError = err.description;
+                });
+              }
+            },
+          ),
+        )
+        ..loadRequest(uri);
+
+      if (mounted) setState(() => _webCtrl = ctrl);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _pageLoading = false;
+          _webError = e.toString();
+        });
+      }
+    }
   }
 
   Future<void> _loadRealtimeInventory() async {
@@ -99,13 +123,7 @@ class _Cinema3DScreenState extends ConsumerState<Cinema3DScreen> {
         showId: show.id,
         onChange: _handleRealtimeSeatUpdate,
       );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Seat inventory sync failed: $e')),
-        );
-      }
-    }
+    } catch (_) {}
   }
 
   void _handleRealtimeSeatUpdate(Map<String, dynamic> row) {
@@ -129,12 +147,7 @@ class _Cinema3DScreenState extends ConsumerState<Cinema3DScreen> {
 
       final wasSelected = _selectedBySeatId.containsKey(seatId);
       if (wasSelected && newStatus != SeatStatus.available && heldBy != currentUid) {
-        final removed = _selectedBySeatId.remove(seatId);
-        if (removed != null && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Seat ${removed.seatCode} was just taken by another guest.')),
-          );
-        }
+        _selectedBySeatId.remove(seatId);
       }
     });
     _pushSeatStatesTo3D();
@@ -150,10 +163,12 @@ class _Cinema3DScreenState extends ConsumerState<Cinema3DScreen> {
 
   void _pushInitialCinemaConfig() {
     final uid = ref.read(cinemaRepositoryProvider).currentUserId;
+    final quality = ref.read(graphicsQualityProvider);
     _sendToThreeJs('loadCinema', {
       'hallName': widget.showtime?.hall.name ?? 'Audi 1 — Grand Premiere',
       'movieTitle': widget.movie?.title,
       'trailerUrl': widget.movie?.primaryTrailer?.videoUrl,
+      'quality': quality,
       'maxTickets': AppConfig.maxTicketsPerBooking,
       if (_seats.isNotEmpty)
         'seats': _seats.map((s) => s.toBridgeJson(currentUserId: uid)).toList(),
@@ -177,10 +192,13 @@ class _Cinema3DScreenState extends ConsumerState<Cinema3DScreen> {
 
       switch (event) {
         case 'onSceneReady':
-          setState(() {
-            _sceneReady = true;
-            _webError = null;
-          });
+          if (mounted) {
+            setState(() {
+              _sceneReady = true;
+              _pageLoading = false;
+              _webError = null;
+            });
+          }
           _pushSeatStatesTo3D();
         case 'onSeatSelected':
           if (data is Map) {
@@ -220,16 +238,12 @@ class _Cinema3DScreenState extends ConsumerState<Cinema3DScreen> {
               _trailerMuted = data['muted'] == true;
             });
           }
-        case 'onSelectionRejected':
+        case 'onError':
           if (data is Map && mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Seat unavailable (${data['reason'] ?? 'blocked'}).')),
-            );
+            setState(() => _webError = data['message']?.toString());
           }
       }
-    } catch (_) {
-      // Ignore malformed bridge packet
-    }
+    } catch (_) {}
   }
 
   Future<void> _proceedToBooking() async {
@@ -238,27 +252,16 @@ class _Cinema3DScreenState extends ConsumerState<Cinema3DScreen> {
 
     if (show == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please pick a showtime first to lock seats.')),
+        const SnackBar(content: Text('Please pick a showtime first.')),
       );
-      return;
-    }
-
-    if (repo.isConfigured && repo.currentUser == null) {
-      context.push('/auth');
       return;
     }
 
     setState(() => _isHoldingSeats = true);
     try {
       final pending = repo.isConfigured
-          ? await repo.holdSeats(
-              showId: show.id,
-              seatIds: _selectedBySeatId.keys.toList(),
-            )
-          : await repo.holdSeatsLocal(
-              showId: show.id,
-              seats: _selectedBySeatId.values.toList(),
-            );
+          ? await repo.holdSeats(showId: show.id, seatIds: _selectedBySeatId.keys.toList())
+          : await repo.holdSeatsLocal(showId: show.id, seats: _selectedBySeatId.values.toList());
       if (!mounted) return;
       context.push('/booking-summary', extra: {
         'movie': widget.movie,
@@ -268,23 +271,11 @@ class _Cinema3DScreenState extends ConsumerState<Cinema3DScreen> {
       });
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not reserve seats: $e')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     } finally {
       if (mounted) setState(() => _isHoldingSeats = false);
     }
-  }
-
-  void _toggleSeatFrom2D(ShowSeat seat) {
-    setState(() {
-      if (_selectedBySeatId.containsKey(seat.seatId)) {
-        _selectedBySeatId.remove(seat.seatId);
-      } else if (_selectedBySeatId.length < AppConfig.maxTicketsPerBooking) {
-        _selectedBySeatId[seat.seatId] = seat;
-      }
-    });
   }
 
   @override
@@ -299,73 +290,95 @@ class _Cinema3DScreenState extends ConsumerState<Cinema3DScreen> {
       ..sort((a, b) => a.seatCode.compareTo(b.seatCode));
 
     return Scaffold(
+      backgroundColor: Colors.black,
       appBar: AppBar(
-        backgroundColor: AppColors.obsidian,
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        iconTheme: const IconThemeData(color: Colors.white),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(widget.movie?.title ?? '3D Auditorium', style: const TextStyle(fontSize: 15.5)),
             Text(
-              widget.showtime?.hall.name ?? 'Interactive Blender + Three.js Preview',
-              style: const TextStyle(fontSize: 11, color: AppColors.gold),
+              widget.movie?.title ?? '3D Auditorium',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+            ),
+            Text(
+              widget.showtime?.hall.name ?? 'Audi 1 — Grand Premiere',
+              style: const TextStyle(fontSize: 11.5, color: Color(0xFFD4AF66)),
             ),
           ],
         ),
         actions: [
           IconButton(
-            tooltip: _showAccessible2D ? 'Switch to 3D View' : 'Accessible 2D Map',
-            icon: Icon(_showAccessible2D ? Icons.view_in_ar_rounded : Icons.grid_view_rounded),
+            tooltip: _showAccessible2D ? '3D Hall View' : '2D Seat Map',
+            icon: Icon(_showAccessible2D ? Icons.view_in_ar_rounded : Icons.grid_view_rounded, color: Colors.white),
             onPressed: () => setState(() => _showAccessible2D = !_showAccessible2D),
           ),
         ],
       ),
       body: Column(
         children: [
-          // 3D WebView or Accessible 2D Map
           Expanded(
             child: _showAccessible2D
                 ? AccessibleSeatMapView(
                     seats: _seats,
                     selectedSeatIds: _selectedBySeatId.keys.toSet(),
-                    onToggleSeat: _toggleSeatFrom2D,
+                    onToggleSeat: (seat) {
+                      setState(() {
+                        if (_selectedBySeatId.containsKey(seat.seatId)) {
+                          _selectedBySeatId.remove(seat.seatId);
+                        } else {
+                          _selectedBySeatId[seat.seatId] = seat;
+                        }
+                      });
+                    },
                   )
                 : Stack(
                     children: [
                       if (_webCtrl != null) WebViewWidget(controller: _webCtrl!),
+                      if (_pageLoading && _webError == null)
+                        const Positioned.fill(
+                          child: ColoredBox(
+                            color: Colors.black,
+                            child: Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  CircularProgressIndicator(color: Colors.white),
+                                  SizedBox(height: 14),
+                                  Text(
+                                    'Entering 3D Auditorium…',
+                                    style: TextStyle(color: Colors.white70, fontSize: 13),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       if (_webError != null)
                         Positioned.fill(
                           child: ColoredBox(
-                            color: AppColors.obsidian,
+                            color: Colors.black,
                             child: Center(
                               child: Padding(
                                 padding: const EdgeInsets.all(24),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(Icons.view_in_ar_outlined, size: 48, color: AppColors.goldMuted),
+                                    const Icon(Icons.error_outline_rounded, color: Colors.white70, size: 42),
                                     const SizedBox(height: 12),
                                     const Text(
-                                      '3D Auditorium Viewer Unavailable',
-                                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                                      'Could not initialize 3D Hall',
+                                      style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
                                     ),
                                     const SizedBox(height: 6),
-                                    Text(
-                                      'Start cinema-3d dev server or set CINEMA_3D_URL via --dart-define.\n($_webError)',
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                                    ),
-                                    const SizedBox(height: 16),
-                                    OutlinedButton(
-                                      onPressed: () => setState(() => _showAccessible2D = true),
-                                      child: const Text('Use 2D Seat Map'),
-                                    ),
+                                    Text(_webError!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60, fontSize: 12)),
                                   ],
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      // Native Flutter Camera & Trailer quick strip
                       if (_sceneReady)
                         Positioned(
                           left: 12,
@@ -375,43 +388,16 @@ class _Cinema3DScreenState extends ConsumerState<Cinema3DScreen> {
                             scrollDirection: Axis.horizontal,
                             child: Row(
                               children: [
-                                _CamChip(
-                                  label: 'Overview',
-                                  active: _cameraMode == 'overview',
-                                  onTap: () => _sendToThreeJs('setCameraMode', {'mode': 'overview'}),
-                                ),
-                                _CamChip(
-                                  label: 'Front',
-                                  active: _cameraMode == 'front',
-                                  onTap: () => _sendToThreeJs('setCameraMode', {'mode': 'front'}),
-                                ),
-                                _CamChip(
-                                  label: 'Screen View',
-                                  active: _cameraMode == 'screen_view',
-                                  onTap: () {
-                                    if (selectedSeats.isNotEmpty) {
-                                      _sendToThreeJs('focusSeat', {
-                                        'meshName': selectedSeats.first.meshName,
-                                        'screenView': true,
-                                      });
-                                    }
-                                  },
-                                ),
-                                _CamChip(
-                                  label: 'Best Seats',
-                                  active: false,
-                                  onTap: () => _sendToThreeJs('recommendBestSeats'),
-                                ),
-                                _CamChip(
-                                  label: _trailerPlaying ? 'Pause' : 'Play',
-                                  active: false,
-                                  onTap: () => _sendToThreeJs(_trailerPlaying ? 'pauseTrailer' : 'playTrailer'),
-                                ),
-                                _CamChip(
-                                  label: _trailerMuted ? 'Unmute' : 'Mute',
-                                  active: false,
-                                  onTap: () => _sendToThreeJs('setMuted', {'muted': !_trailerMuted}),
-                                ),
+                                _CamChip('Overview', _cameraMode == 'overview', () => _sendToThreeJs('setCameraMode', {'mode': 'overview'})),
+                                _CamChip('Front', _cameraMode == 'front', () => _sendToThreeJs('setCameraMode', {'mode': 'front'})),
+                                _CamChip('View From Seat', _cameraMode == 'screen_view', () {
+                                  if (selectedSeats.isNotEmpty) {
+                                    _sendToThreeJs('focusSeat', {'meshName': selectedSeats.first.meshName, 'screenView': true});
+                                  }
+                                }),
+                                _CamChip('Best Seats', false, () => _sendToThreeJs('recommendBestSeats')),
+                                _CamChip(_trailerPlaying ? 'Pause' : 'Play', false, () => _sendToThreeJs(_trailerPlaying ? 'pauseTrailer' : 'playTrailer')),
+                                _CamChip(_trailerMuted ? 'Unmute' : 'Mute', false, () => _sendToThreeJs('setMuted', {'muted': !_trailerMuted})),
                               ],
                             ),
                           ),
@@ -420,11 +406,11 @@ class _Cinema3DScreenState extends ConsumerState<Cinema3DScreen> {
                   ),
           ),
 
-          // Live Synchronised Seat Selection Bottom Sheet
+          // Crisp Black/White Bottom Booking Sheet
           Container(
             decoration: const BoxDecoration(
-              color: AppColors.charcoal,
-              border: Border(top: BorderSide(color: AppColors.hairline)),
+              color: Color(0xFF111114),
+              border: Border(top: BorderSide(color: Color(0xFF26262C))),
             ),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: SafeArea(
@@ -440,16 +426,16 @@ class _Cinema3DScreenState extends ConsumerState<Cinema3DScreen> {
                           children: [
                             Text(
                               selectedSeats.isEmpty
-                                  ? 'Tap seats inside the 3D hall'
+                                  ? 'Tap sofa seats inside the 3D hall'
                                   : '${selectedSeats.length} seat(s): ${selectedSeats.map((s) => s.seatCode).join(", ")}',
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               selectedSeats.isEmpty
-                                  ? 'Pinch to zoom • Drag to orbit • Tap seat to inspect'
-                                  : '${selectedSeats.map((s) => s.category.name.toUpperCase()).toSet().join(" / ")}  •  ${CurrencyFormatter.formatPaise(_subtotalPaise)}',
-                              style: const TextStyle(fontSize: 11.5, color: AppColors.gold),
+                                  ? 'Pinch to zoom • Drag to orbit • Tap seat'
+                                  : CurrencyFormatter.formatPaise(_subtotalPaise),
+                              style: const TextStyle(fontSize: 12, color: Color(0xFFD4AF66), fontWeight: FontWeight.w600),
                             ),
                           ],
                         ),
@@ -460,24 +446,30 @@ class _Cinema3DScreenState extends ConsumerState<Cinema3DScreen> {
                             setState(() => _selectedBySeatId.clear());
                             _sendToThreeJs('clearSelection');
                           },
-                          child: const Text('Clear', style: TextStyle(color: AppColors.textSecondary)),
+                          child: const Text('Clear', style: TextStyle(color: Colors.white70)),
                         ),
                     ],
                   ),
                   const SizedBox(height: 10),
-                  ElevatedButton(
-                    onPressed: selectedSeats.isEmpty || _isHoldingSeats ? null : _proceedToBooking,
-                    child: _isHoldingSeats
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.textPrimary),
-                          )
-                        : Text(
-                            selectedSeats.isEmpty
-                                ? 'SELECT SEATS TO CONTINUE'
-                                : 'LOCK SEATS & PAY  ${CurrencyFormatter.formatPaise(_subtotalPaise)}',
-                          ),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: selectedSeats.isEmpty ? const Color(0xFF26262C) : Colors.white,
+                        foregroundColor: selectedSeats.isEmpty ? Colors.white38 : Colors.black,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                      ),
+                      onPressed: selectedSeats.isEmpty || _isHoldingSeats ? null : _proceedToBooking,
+                      child: _isHoldingSeats
+                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                          : Text(
+                              selectedSeats.isEmpty
+                                  ? 'Select seats to continue'
+                                  : 'Book Tickets  ${CurrencyFormatter.formatPaise(_subtotalPaise)}',
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                    ),
                   ),
                 ],
               ),
@@ -490,8 +482,7 @@ class _Cinema3DScreenState extends ConsumerState<Cinema3DScreen> {
 }
 
 class _CamChip extends StatelessWidget {
-  const _CamChip({required this.label, required this.active, required this.onTap});
-
+  const _CamChip(this.label, this.active, this.onTap);
   final String label;
   final bool active;
   final VoidCallback onTap;
@@ -502,24 +493,20 @@ class _CamChip extends StatelessWidget {
       padding: const EdgeInsets.only(right: 6),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadii.pill),
+        borderRadius: BorderRadius.circular(999),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
-            color: active
-                ? AppColors.burgundy.withValues(alpha: 0.85)
-                : AppColors.obsidian.withValues(alpha: 0.78),
-            borderRadius: BorderRadius.circular(AppRadii.pill),
-            border: Border.all(
-              color: active ? AppColors.gold : AppColors.hairline,
-            ),
+            color: active ? Colors.white : Colors.black.withValues(alpha: 0.72),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: active ? Colors.white : const Color(0xFF3A3A44)),
           ),
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: active ? AppColors.textPrimary : AppColors.textSecondary,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: active ? Colors.black : Colors.white,
             ),
           ),
         ),

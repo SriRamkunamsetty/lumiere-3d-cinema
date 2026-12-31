@@ -27,3 +27,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/lumiere_logo.jpg
+    - assets/posters/
+    - assets/cinema3d/
+    - assets/cinema3d/assets/
+    - assets/cinema3d/models/

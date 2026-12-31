@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/models/cinema_models.dart';
+import '../../../shared/widgets/smart_movie_image.dart';
 
 class MovieDetailsScreen extends StatelessWidget {
   const MovieDetailsScreen({super.key, required this.movie});
@@ -21,11 +22,7 @@ class MovieDetailsScreen extends StatelessWidget {
               background: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.network(
-                    movie.backdropUrl,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(color: AppColors.surfaceElevated),
-                  ),
+                  SmartMovieImage(source: movie.backdropUrl),
                   Container(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(

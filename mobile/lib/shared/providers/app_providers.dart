@@ -136,6 +136,7 @@ final navTabProvider = StateProvider<int>((ref) => 0);
 
 const kSupportedCities = [
   'Hyderabad',
+  'Ongole',
   'Mumbai',
   'Bengaluru',
   'Delhi NCR',
@@ -146,6 +147,22 @@ const kSupportedCities = [
 
 /// Location-based cinema directory indexed by city (merges cleanly with Supabase cinemas when configured).
 final Map<String, List<Cinema>> kCityCinemas = {
+  'Ongole': [
+    Cinema(
+      id: 'ogl-1',
+      name: 'Lumiere Grand — Kurnool Road',
+      city: 'Ongole',
+      address: 'Islampet, Gopal Nagar, Ongole • 1.2 km away',
+      amenities: ['Dolby Atmos', 'Laser 4K', 'Luxury Sofas'],
+    ),
+    Cinema(
+      id: 'ogl-2',
+      name: 'Satyam Complex — Trunk Road',
+      city: 'Ongole',
+      address: 'Bhagya Nagar, Ongole • 2.4 km away',
+      amenities: ['Dolby 7.1', 'Recliners', 'Parking'],
+    ),
+  ],
   'Hyderabad': [
     Cinema(
       id: 'hyd-1',

@@ -27,11 +27,13 @@ class LumiereCinemaApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
     return MaterialApp.router(
-      title: 'Lumiere 3D Cinema',
+      title: 'Lumiere Cinema',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: themeMode,
+      themeAnimationDuration: const Duration(milliseconds: 110),
+      themeAnimationCurve: Curves.easeOut,
       routerConfig: appRouter,
     );
   }
