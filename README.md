@@ -1,72 +1,192 @@
-# Lumiere — Immersive 3D Cinema Booking Platform
+# 🎬 Lumiere — Immersive 3D Cinema Ticket Booking Platform
 
-A full-stack luxury movie ticket booking platform featuring a **real Blender-modeled 3D cinema auditorium**, **Three.js real-time WebGL rendering with live trailer `VideoTexture` projection**, **bidirectional Flutter WebView bridge**, **Supabase PostgreSQL + Realtime atomic seat locking**, **Razorpay server-side HMAC payment verification**, **digital QR tickets**, and an **operations admin dashboard**.
+A full-stack luxury movie ticket booking platform that lets customers **step inside a photorealistic 3D cinema auditorium before booking seats**, watch live movie trailers/teasers projected directly onto the giant CinemaScope screen, inspect eye-level sightlines from any chair, lock seats atomically in real time, and confirm bookings with digital QR tickets.
 
-## Repository Structure
+![Lumiere 3D Cinema Auditorium — Hero Overview](docs/screenshots/blender_hero_overview.png)
+
+---
+
+## 📸 3D Auditorium Gallery (Blender 5.3 — 1920×1080 Eevee)
+
+| Front Center View (CinemaScope 2.39:1 Screen) | Reverse View (Risers, LEDs & Projection Booth) |
+| :---: | :---: |
+| ![Screen Front View](docs/screenshots/blender_screen_front.png) | ![Reverse Auditorium View](docs/screenshots/blender_reverse_auditorium.png) |
+
+| VIP Tier Seats (Brass Trim & Cupholders) | Row G Luxury Club Recliners |
+| :---: | :---: |
+| ![VIP Close-up](docs/screenshots/blender_vip_closeup.png) | ![Luxury Recliners Close-up](docs/screenshots/blender_recliners_closeup.png) |
+
+---
+
+## ✨ Key Features
+
+### 🎭 3D Cinema Auditorium (Blender + Three.js)
+- **Architectural-grade luxury auditorium** built in Blender 5.3 with fluted walnut acoustic slat bays, brushed brass pilasters, warm sconces, pleated velvet stage curtains, coffered ceiling with Dolby Atmos pods, circular brass projector lenses, glowing emerald `EXIT` signs, and Art-Deco burgundy carpet.
+- **Optimized for smooth 60 FPS & zero lag:**
+  - Static architecture merged into batched meshes (**225 → 117 meshes**) while keeping all **68 physical seats (`Seat_A1`–`Seat_G8`)** individually selectable.
+  - Procedural 8-octave walnut noise replaced by a fast packed `512×512` wood grain PNG texture (`walnut_grain.png`).
+  - Redundant small light shadow maps disabled (only 2 key shadow casters).
+  - Locked output resolution at **`1920×1080 @ 100%`** with `use_taa_reprojection = False` to prevent blurry orbit ghosting and dynamic resolution shifts.
+  - Default viewport shading set to **Material Preview with scene lights** for fluid, consistent orbiting.
+- **Live `VideoTexture` cinema screen:** Plays real `.mp4`/`.webm`/`.mov` trailers or admin-uploaded teaser clips directly on `Cinema_Screen` with exact aspect-ratio preservation, timeline seek bar, play/pause, mute/unmute, brightness control, and **real-time dynamic screen bounce lighting** illuminating the walls and seats.
+- **5 wall-clamped camera modes:** `Overview`, `Front`, `Explore`, `Seat Inspection`, and eye-level **`View From Seat`** looking straight at the screen.
+
+### 🎟️ Realistic BookMyShow / District-Style Seat Booking
+- Interactive raycast selection across **68 individually mapped seats** (`Regular`, `Accessible`, `Premium`, `VIP`, `Luxury Recliner`).
+- **Clear semantic states:** `Available` (Green), `Selected` (Blue + subtle pulse), `Held` (Amber with live `05:00` countdown), `Booked` (Red), `Unavailable` (Grey).
+- **Showtime switching** (`04:15 PM`, `07:30 PM`, `10:45 PM`) with independent per-show seat inventory.
+- **Smart "Best Seats" recommendation**, ticket count selector (`Max: 2 / 4 / 6 / 10`), removable seat chips, and live itemized fare breakdown (base price + convenience fee `₹35/seat` + `GST 18% on fee`).
+- **Atomic seat locking & real-time sync:**
+  - **Production:** Supabase PostgreSQL `FOR UPDATE` RPC (`hold_seats_for_booking`) + Supabase Realtime (`show_seats`).
+  - **Local dev out-of-the-box:** Built-in Server-Sent Events (`/api/events`) + `BroadcastChannel` so opening two browser tabs updates held/booked seats instantaneously!
+
+### 📡 Admin Teaser / Video Clip Upload → Live 3D Screen Broadcast
+- Upload any **`.mp4` / `.webm` / `.mov` clip** (or paste an authorized direct MP4 URL) from `admin-dashboard/` or directly via the **`↑ Upload Video`** button in `cinema-3d/`.
+- Streams to **Supabase Storage** when configured, or directly to `cinema-3d/public/videos/` via `/api/upload-trailer` in local dev.
+- Immediately broadcasts over **SSE / Realtime** so every connected 3D cinema viewer swaps the live screen video instantaneously.
+- Includes a **Live 3D Auditorium Monitor** tab inside the Admin Dashboard.
+
+### 📱 Flutter Mobile Application (`mobile/`)
+- Clean Architecture, feature-first layout with **Riverpod**, **GoRouter**, **Dio**, **Supabase Flutter**, **WebView JavaScript Bridge**, and **`qr_flutter`**.
+- Luxury dark obsidian, velvet burgundy, and champagne gold design system.
+- Screens: Splash, Auth, Home (carousel, search, genre chips, now showing / upcoming), Movie Details, Cinema & Showtime Selection, Interactive 3D Auditorium WebView + **Accessible 2D Seat Map fallback**, Booking Summary (live hold timer + Razorpay order flow), and Digital QR Tickets.
+
+### 🛡️ Backend & Payments (`backend/`)
+- **14 PostgreSQL tables** with strict Row Level Security (RLS) and triggers (`provision_show_seats`, `handle_new_auth_user`).
+- **Atomic server-side RPCs:** `hold_seats_for_booking`, `confirm_booking_after_payment` (service-role only, idempotent), `release_expired_holds`, `release_user_hold`.
+- **Supabase Edge Functions:** `create-razorpay-order`, `verify-razorpay-payment` (HMAC-SHA256 verification + signed QR payload generation), `release-expired-holds`.
+
+---
+
+## 🗂️ Seat Map Layout (Matches Blender GLB ↔ PostgreSQL 1:1)
+
+| Row | Seats | Category | Base Price | Riser Height (`gltf.y`) | Depth (`gltf.z`) |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| **A** | `A1`–`A10` (`A1`, `A10` Accessible) | Regular / Accessible | ₹320 | `0.00m` | `-3.80m` |
+| **B** | `B1`–`B10` | Regular | ₹350 | `0.24m` | `-2.40m` |
+| **C** | `C1`–`C10` | Premium | ₹480 | `0.50m` | `-1.00m` |
+| **D** | `D1`–`D10` | Premium | ₹520 | `0.78m` | `+0.40m` |
+| **E** | `E1`–`E10` | VIP | ₹720 | `1.08m` | `+1.80m` |
+| **F** | `F1`–`F10` | VIP | ₹780 | `1.40m` | `+3.30m` |
+| **G** | `G1`–`G8` (wide club recliners) | Luxury Recliner | ₹1,150 | `1.76m` | `+5.10m` |
+
+---
+
+## 🏗️ Tech Stack & Repository Structure
+
+| Layer | Stack | Path |
+| :--- | :--- | :--- |
+| **3D Assets** | Blender 5.3, glTF 2.0 (`.glb`), packed PBR PNGs | [`blender/`](blender/) |
+| **3D Web Viewer** | Three.js, TypeScript, Vite, SSE/BroadcastChannel, Vercel | [`cinema-3d/`](cinema-3d/) |
+| **Mobile App** | Flutter, Dart, Riverpod, GoRouter, Dio, `webview_flutter`, `qr_flutter` | [`mobile/`](mobile/) |
+| **Admin Console** | React, TypeScript, Vite, Lucide Icons, Supabase JS | [`admin-dashboard/`](admin-dashboard/) |
+| **Backend** | Supabase (PostgreSQL, Auth, Realtime, Storage, Edge Functions), Razorpay | [`backend/`](backend/) |
+| **Documentation** | Architecture spec, Blender asset spec, 1080p renders | [`docs/`](docs/) |
 
 ```text
-3d movie ticket booking/
+lumiere-3d-cinema/
 ├── blender/
-│   ├── source/lumiere_auditorium.blend     # Live Blender 5.3 source scene
-│   ├── exports/lumiere_auditorium.glb      # Exported GLB (225 meshes, 68 seats, ~342 KB)
-│   └── documentation/ASSET_SPEC.md         # Seat coordinates & material contracts
-├── cinema-3d/                              # Three.js + Vite + TypeScript WebGL viewer (Vercel)
-├── mobile/                                 # Flutter Android & Web app (Clean Architecture + Riverpod)
+│   ├── source/lumiere_auditorium.blend     # Optimized Blender 5.3 source (1920x1080, Material Preview)
+│   ├── exports/lumiere_auditorium.glb      # Exported GLB (117 meshes, 68 seats, ~585 KB)
+│   ├── materials/                          # Packed textures (EXIT sign, carpet, screen, walnut grain)
+│   └── documentation/ASSET_SPEC.md         # Coordinate & material contract
+├── cinema-3d/
+│   ├── public/models/lumiere_auditorium.glb
+│   ├── src/
+│   │   ├── bridge/FlutterBridge.ts         # Bidirectional Flutter ↔ Three.js JSON channel
+│   │   ├── camera/CameraController.ts      # 5 damped, wall-clamped camera modes
+│   │   ├── materials/SeatMaterials.ts      # Per-seat semantic PBR material states
+│   │   ├── performance/QualityManager.ts   # Low / Medium / High graphics tiers
+│   │   ├── scene/CinemaScene.ts            # Main renderer, PMREM lighting, raycasting
+│   │   ├── seats/SeatManager.ts            # Seat state, hover/select animations, best seats
+│   │   ├── sync/RealtimeClient.ts          # SSE + BroadcastChannel real-time client
+│   │   └── trailer/TrailerPlayer.ts        # VideoTexture + aspect preserve + dynamic bounce light
+│   ├── vercel.json
+│   └── vite.config.ts                      # Includes dev upload & SSE real-time middleware
+├── mobile/                                 # Flutter Android & Web app
+├── admin-dashboard/                        # React operations & live video upload console
 ├── backend/
-│   ├── migrations/0001_initial_schema.sql  # 14 tables + triggers + Realtime publication
-│   ├── migrations/0002_rls_and_rpcs.sql    # RLS + atomic FOR UPDATE seat holds
-│   ├── functions/                          # Razorpay order/verify + expired-hold cleanup
-│   └── seed/0001_seed_sample_data.sql      # Sample catalog + exact 68-seat coordinate seed
-├── admin-dashboard/                        # React + Vite + TypeScript Supabase admin console
-└── docs/ARCHITECTURE.md                    # System architecture & JS bridge spec
+│   ├── migrations/0001_initial_schema.sql
+│   ├── migrations/0002_rls_and_rpcs.sql
+│   ├── functions/                          # Razorpay order/verify + expired hold cleanup
+│   ├── seed/0001_seed_sample_data.sql
+│   └── .env.example
+└── docs/
+    ├── ARCHITECTURE.md
+    └── screenshots/                        # 1920×1080 Blender Eevee renders
 ```
 
-## Quick Start
+---
 
-### 1. 3D Cinema Auditorium Viewer (`cinema-3d/`)
+## 🚀 Quick Start (Local Real-Time Testing)
+
+### 1. Start the 3D Cinema Viewer (`http://localhost:5173`)
 ```powershell
 cd cinema-3d
 npm install
-npm run dev      # Opens http://localhost:5173 with Blender auditorium + live sample trailer
-npm run build    # Type-checks & builds production bundle for Vercel
+npm run dev
 ```
 
-### 2. Supabase Backend (`backend/`)
-1. Create a Supabase project and run:
+### 2. Start the Admin Dashboard (`http://localhost:5174`)
+```powershell
+cd admin-dashboard
+npm install
+npm run dev
+```
+
+**Try both features live right away:**
+1. Open `http://localhost:5173` in **two browser tabs** → click seats, switch showtimes, lock tickets (`Amber`), and confirm bookings (`Red`). Updates sync across both tabs instantaneously!
+2. Open `http://localhost:5174` → upload any `.mp4` / `.webm` teaser clip → watch it play **immediately on the actual 3D cinema screen** across all open viewers.
+
+### 3. Opening the Blender Auditorium Smoothly
+Open `blender/source/lumiere_auditorium.blend` in **Blender 5.3+**:
+- It opens directly **inside the theater** at locked `1920×1080 @ 100%` in fluid **Material Preview** mode with scene lights enabled.
+- Press **`Numpad 0`** to snap back into the hero camera view.
+- Press **`Shift + ~`** (backtick) + `WASD` to walk smoothly down the aisles.
+- Press **`F12`** to render a sharp `1920×1080` Eevee still frame.
+
+### 4. Production Backend Setup (Supabase + Razorpay)
+1. Create a Supabase project and run SQL files in order:
    - `backend/migrations/0001_initial_schema.sql`
    - `backend/migrations/0002_rls_and_rpcs.sql`
    - `backend/seed/0001_seed_sample_data.sql`
-2. Configure Edge Function secrets from `backend/.env.example`:
+2. Create a public Storage bucket named `movie-trailers` for admin video uploads.
+3. Configure Edge Function secrets (see `backend/.env.example`):
    - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `TICKET_QR_SIGNING_SECRET`, `CRON_SECRET`
-3. Deploy Edge Functions:
+4. Deploy Edge Functions:
    - `create-razorpay-order`
    - `verify-razorpay-payment`
    - `release-expired-holds` (schedule every 60s via cron)
 
-### 3. Flutter Mobile App (`mobile/`)
+### 5. Run the Flutter Mobile App
 ```powershell
 cd mobile
 flutter pub get
 flutter analyze
-flutter test
 
-# Run against live backend & hosted/local Three.js viewer:
 flutter run `
   --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co `
   --dart-define=SUPABASE_ANON_KEY=YOUR_ANON_KEY `
   --dart-define=CINEMA_3D_URL=http://10.0.2.2:5173
 ```
 
-### 4. Admin Dashboard (`admin-dashboard/`)
-```powershell
-cd admin-dashboard
-npm install
-# Create .env with VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY
-npm run dev      # Opens http://localhost:5174
-npm run build
-```
+---
 
-## Verified Status & External Credentials Required
-- **Blender asset**: Built, visually inspected in Eevee hero + reverse renders, saved as `.blend`, and exported as optimized `.glb` (`342.2 KB`).
-- **Three.js viewer (`cinema-3d/`)**: Built with `tsc --noEmit && vite build`.
-- **External services requiring user keys**: Supabase project URL/anon key, Razorpay test/live credentials, and authorized production movie trailer CDN URLs (sample streams use CORS-friendly Blender Foundation open movie MP4s).
+## 🔒 Security Best Practices
+- Never commit `.env` files, API keys, service-role keys, or Razorpay secrets (enforced via `.gitignore`).
+- Razorpay order creation, HMAC-SHA256 signature verification, seat pricing, tax math, and QR ticket signing execute strictly on the server.
+- Replace sample open-movie MP4 URLs (Blender Foundation streams) with your licensed trailer CDN URLs before commercial launch.
+
+---
+
+## 📚 Additional Documentation
+- [System Architecture & Flutter ↔ Three.js Bridge Spec](docs/ARCHITECTURE.md)
+- [Blender Asset & Coordinate Specification](blender/documentation/ASSET_SPEC.md)
+
+---
+
+## ✅ Verified Builds
+- **Blender (`lumiere_auditorium.blend` & `.glb`):** Optimized (`225 → 117 meshes`, 68 selectable seats preserved, packed 512px textures, locked `1920×1080@100%`, fluid Material Preview), all 5 angles visually verified.
+- **`cinema-3d` (`tsc --noEmit && vite build`):** Passes with 0 errors.
+- **`admin-dashboard` (`tsc --noEmit && vite build`):** Passes with 0 errors.
+- **`mobile` (`flutter analyze --no-fatal-infos`):** Passes with 0 errors and 0 warnings (`flutter test` requires allowing `flutter_tester.exe` in Windows Smart App Control on this machine).
