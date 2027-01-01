@@ -150,17 +150,24 @@ final Map<String, List<Cinema>> kCityCinemas = {
   'Ongole': [
     Cinema(
       id: 'ogl-1',
-      name: 'Lumiere Grand — Kurnool Road',
+      name: 'Ravi Priya Mall and Multiplex, Ongole',
       city: 'Ongole',
-      address: 'Islampet, Gopal Nagar, Ongole • 1.2 km away',
-      amenities: ['Dolby Atmos', 'Laser 4K', 'Luxury Sofas'],
+      address: '2.3 km • No cancellation',
+      amenities: ['4K Dolby Atmos', 'Recliners', 'Luxury Sofas'],
     ),
     Cinema(
       id: 'ogl-2',
-      name: 'Satyam Complex — Trunk Road',
+      name: 'Krishna Theatre A/C 4K Dolby Atmos, Ongole',
       city: 'Ongole',
-      address: 'Bhagya Nagar, Ongole • 2.4 km away',
-      amenities: ['Dolby 7.1', 'Recliners', 'Parking'],
+      address: '0.2 km • No cancellation',
+      amenities: ['4K Dolby Atmos', 'A/C', 'Parking'],
+    ),
+    Cinema(
+      id: 'ogl-3',
+      name: 'Sai Balaji A/C Dolby Surround, Santhanutalapadu',
+      city: 'Ongole',
+      address: '12.8 km • No cancellation',
+      amenities: ['Dolby Surround', 'Laser 2D', 'Parking'],
     ),
   ],
   'Hyderabad': [

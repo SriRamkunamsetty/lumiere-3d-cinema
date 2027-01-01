@@ -62,20 +62,75 @@
       button.btn.primary { background: linear-gradient(135deg, #a6263f, #7a182b); border: 1px solid rgba(212,175,102,0.55); color: #fff; font-weight: 700; padding: 10px 22px; font-size: 13px; }
       button.btn.primary:disabled { opacity: 0.45; cursor: not-allowed; }
 
-      /* BookMyShow / District-style floating booking bar */
+      /* Luxury dual floating glass capsules matching the flagship cinema reference */
+      .bottom-wrap { display: flex; flex-direction: column; gap: 10px; align-items: center; width: 100%; }
+      .seat-control-pill {
+        display: flex; align-items: center; gap: 12px;
+        background: linear-gradient(135deg, rgba(24, 28, 42, 0.82), rgba(11, 13, 21, 0.90));
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+        border-radius: 999px; padding: 7px 18px;
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+        position: relative;
+      }
+      .pill-legend { display: flex; flex-direction: column; gap: 3px; font-size: 10px; color: rgba(255,255,255,0.78); font-weight: 600; }
+      .pill-legend span { display: inline-flex; align-items: center; gap: 5px; }
+      .pill-vrule { width: 1px; height: 28px; background: rgba(255,255,255,0.16); }
+      .seat-map-cta {
+        position: relative; display: inline-flex; align-items: center; gap: 8px;
+        padding: 7px 18px; border-radius: 999px; cursor: pointer; color: #fff;
+        background: linear-gradient(135deg, rgba(243, 198, 110, 0.22), rgba(243, 198, 110, 0.08));
+        border: 1.3px solid #f3c66e;
+        box-shadow: 0 0 18px rgba(243, 198, 110, 0.32);
+        font-family: inherit;
+      }
+      .seat-map-cta .new-badge {
+        position: absolute; top: -9px; right: 10px;
+        background: linear-gradient(135deg, #fde08d, #f1b84b);
+        color: #1b1406; font-size: 9px; font-weight: 900; padding: 1.5px 7px; border-radius: 999px;
+        box-shadow: 0 0 10px rgba(245, 190, 88, 0.65);
+      }
+      .pill-action {
+        display: flex; flex-direction: column; align-items: center; gap: 2px;
+        background: none; border: none; color: rgba(255,255,255,0.82); cursor: pointer;
+        font-size: 9.5px; font-weight: 600; padding: 2px 6px;
+      }
+      .pill-action:hover { color: #fff; }
       #booking-sheet {
-        width: min(920px, 100%);
-        background: var(--surface);
-        border: 1px solid var(--border);
-        backdrop-filter: blur(20px);
-        border-radius: 18px;
-        padding: 12px 16px;
+        width: min(740px, 100%);
+        background: linear-gradient(135deg, rgba(20, 23, 36, 0.88), rgba(9, 11, 18, 0.94));
+        border: 1px solid rgba(243, 198, 110, 0.38);
+        backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
+        border-radius: 32px;
+        padding: 12px 18px 14px;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
-        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+        gap: 14px;
+        box-shadow: 0 22px 54px rgba(0, 0, 0, 0.68);
+        position: relative;
+      }
+      .dock-handle { width: 38px; height: 3.5px; border-radius: 999px; background: rgba(255,255,255,0.52); margin: 0 auto 6px; }
+      .dock-left { display: flex; align-items: center; gap: 12px; min-width: 190px; flex: 1; }
+      .dock-recliner { width: 64px; height: 64px; object-fit: contain; }
+      .dock-price { display: flex; flex-direction: column; min-width: 120px; }
+      .off-pill {
+        display: inline-flex; align-items: center; gap: 3px;
+        padding: 1px 7px; border-radius: 999px; font-size: 9.5px; font-weight: 800;
+        color: #6ee7b7; background: rgba(16,185,129,0.18); border: 1px solid rgba(52,211,153,0.65);
+      }
+      button.btn.gold-cta {
+        background: linear-gradient(135deg, #fad989, #eca843);
+        border: none; color: #1a1204; font-weight: 900; font-size: 13.5px;
+        padding: 14px 24px; border-radius: 999px; cursor: pointer;
+        box-shadow: 0 6px 20px rgba(243, 186, 84, 0.42);
+      }
+      button.btn.gold-cta:disabled { background: rgba(255,255,255,0.10); color: rgba(255,255,255,0.38); box-shadow: none; cursor: not-allowed; }
+      .seat-count-pill {
+        display: inline-flex; align-items: center; gap: 4px; margin-top: 4px;
+        padding: 2px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+        background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16); color: #fff;
       }
       .seat-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
       .seat-chip {
@@ -120,7 +175,7 @@
         transition: opacity 0.25s, transform 0.25s; z-index: 55;
       }
       #toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
-      #hud.compact #booking-sheet, #hud.compact .legend, #hud.compact .show-strip { display: none; }
+      #hud.compact { display: none !important; }
     </style>
   </head>
   <body>
@@ -181,38 +236,71 @@
           </div>
         </div>
 
-        <div id="booking-sheet" class="interactive">
-          <div style="flex:1;min-width:220px">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-              <strong id="sel-title" style="font-size:14px">Tap any seat in 3D to select</strong>
-              <label style="font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:4px">
-                Max:
-                <select id="max-qty" style="background:#1c1926;color:#fff;border:1px solid var(--border);border-radius:6px;padding:2px 6px;font-size:11px">
-                  <option value="2">2</option>
-                  <option value="4">4</option>
-                  <option value="6" selected>6</option>
-                  <option value="10">10</option>
-                </select>
-              </label>
-            </div>
-            <div id="sel-chips" class="seat-chips"></div>
+        <div class="seat-control-pill interactive" aria-label="Seat controls">
+          <div class="pill-legend">
+            <span><i class="sw se"></i>Selected</span>
+            <span><i class="sw un"></i>Available</span>
+            <span><i class="sw bo"></i>Occupied</span>
           </div>
-
-          <div style="display:flex;align-items:center;gap:14px">
-            <div style="text-align:right">
-              <div id="fare-total" style="font-size:18px;font-weight:700;color:var(--gold)">₹0</div>
-              <div id="fare-meta" style="font-size:10.5px;color:var(--muted)">Includes fee + GST at checkout</div>
-            </div>
-            <button id="btn-book" class="btn primary" disabled>Select Seats</button>
-          </div>
+          <div class="pill-vrule"></div>
+          <button class="seat-map-cta" id="btn-share-map" type="button">
+            <span class="new-badge">New</span>
+            <span style="font-size:17px;color:#f5cc78">☍</span>
+            <span style="text-align:left;line-height:1.15">
+              <strong style="display:block;font-size:12px">Seat Map</strong>
+              <small style="font-size:9px;color:rgba(255,255,255,0.72)">Share with Friends</small>
+            </span>
+          </button>
+          <div class="pill-vrule"></div>
+          <button class="pill-action" id="btn-view-legend" type="button">
+            <span style="font-size:16px">▤</span>
+            View Legend
+          </button>
+          <div class="pill-vrule"></div>
+          <button class="pill-action" id="btn-reset-seats" type="button">
+            <span style="font-size:16px">↻</span>
+            Reset
+          </button>
         </div>
 
-        <div class="legend interactive" aria-label="Seat status legend">
-          <span><i class="sw av"></i>Available</span>
-          <span><i class="sw se"></i>Selected</span>
-          <span><i class="sw he"></i>Held (5m)</span>
-          <span><i class="sw bo"></i>Booked</span>
-          <span><i class="sw un"></i>Unavailable</span>
+        <div id="booking-sheet" class="interactive" style="flex-direction:column;gap:0;padding-top:8px">
+          <div class="dock-handle"></div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;width:100%">
+            <div class="dock-left">
+              <img src="/blue_recliner.png" alt="Selected seats" class="dock-recliner" />
+              <div style="min-width:0">
+                <div style="font-size:11px;color:var(--muted)">Selected Seats</div>
+                <strong id="sel-title" style="font-size:17px;display:block">Tap seats</strong>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <span id="sel-count-pill" class="seat-count-pill">0 Seats</span>
+                  <select id="max-qty" style="background:#1c1926;color:#fff;border:1px solid var(--border);border-radius:999px;padding:1px 7px;font-size:10px">
+                    <option value="2">Max 2</option>
+                    <option value="4">Max 4</option>
+                    <option value="6" selected>Max 6</option>
+                    <option value="10">Max 10</option>
+                  </select>
+                </div>
+                <div id="sel-chips" class="seat-chips" style="display:none"></div>
+              </div>
+            </div>
+
+            <div class="pill-vrule" style="height:48px"></div>
+
+            <div class="dock-price">
+              <div style="font-size:11px;color:var(--muted)">Total Price</div>
+              <div style="display:flex;align-items:center;gap:6px">
+                <span id="fare-total" style="font-size:21px;font-weight:900;color:#fff">₹0</span>
+                <span style="font-size:11px;color:rgba(255,255,255,0.6)">ⓘ</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;margin-top:2px">
+                <span id="fare-orig" style="font-size:11px;color:rgba(255,255,255,0.5);text-decoration:line-through;display:none">₹0</span>
+                <span id="fare-discount" class="off-pill" style="display:none">0% OFF</span>
+              </div>
+              <div id="fare-meta" style="font-size:9.5px;color:#6ee7b7;margin-top:2px">2+ seats: up to 25% off</div>
+            </div>
+
+            <button id="btn-book" class="btn gold-cta" disabled>Proceed to Pay →</button>
+          </div>
         </div>
       </div>
     </div>

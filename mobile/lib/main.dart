@@ -6,6 +6,7 @@ import 'config/app_config.dart';
 import 'core/theme/app_theme.dart';
 import 'routing/app_router.dart';
 import 'shared/providers/app_providers.dart';
+import 'shared/widgets/liquid_motion.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,6 +33,7 @@ class LumiereCinemaApp extends ConsumerWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: themeMode,
+      scrollBehavior: const IOSFluidScrollBehavior(),
       themeAnimationDuration: const Duration(milliseconds: 110),
       themeAnimationCurve: Curves.easeOut,
       routerConfig: appRouter,

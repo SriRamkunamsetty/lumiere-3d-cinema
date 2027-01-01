@@ -17,6 +17,8 @@ dependencies:
   qr_flutter: ^4.1.0
   intl: ^0.20.2
   shared_preferences: ^2.3.5
+  share_plus: ^10.1.4
+  path_provider: ^2.1.5
 
 dev_dependencies:
   flutter_test:
@@ -27,7 +29,10 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/lumiere_logo.jpg
+    - assets/onboarding/
+    - assets/icons/
     - assets/posters/
     - assets/cinema3d/
     - assets/cinema3d/assets/
     - assets/cinema3d/models/
+    - assets/cinema3d/videos/

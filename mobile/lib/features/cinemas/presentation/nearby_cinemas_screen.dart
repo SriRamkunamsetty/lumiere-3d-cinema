@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/providers/app_providers.dart';
+import '../../../shared/widgets/city_landmark_icon.dart';
+import '../../../shared/widgets/liquid_motion.dart';
 
 /// District-inspired full-screen Location picker (search + popular city cards + full list)
 Future<void> showCityPickerSheet(BuildContext context, WidgetRef ref) {
@@ -113,23 +115,33 @@ class _CityPickerSheetState extends State<_CityPickerSheet> {
             childAspectRatio: 1.0,
             children: _popular.map((p) {
               final active = current == p.$1;
-              return GestureDetector(
+              return LiquidTap(
+                scaleDown: 0.92,
                 onTap: () {
                   widget.ref.read(selectedCityProvider.notifier).setCity(p.$1);
                   Navigator.pop(context);
                 },
                 child: Container(
                   decoration: BoxDecoration(
-                    color: active ? (context.isDark ? const Color(0xFF26262E) : const Color(0xFFEDEDF3)) : context.elevBg,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: active ? context.ink : context.borderCol, width: active ? 1.4 : 1),
+                    color: context.isDark
+                        ? (active ? const Color(0xFF28213D) : const Color(0xFF171520))
+                        : (active ? const Color(0xFFEBE6FF) : const Color(0xFFF5F3FC)),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: active ? const Color(0xFF6D5BD0) : Colors.transparent,
+                      width: active ? 1.5 : 1,
+                    ),
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(p.$2, size: 28, color: context.ink),
-                      const SizedBox(height: 8),
-                      Text(p.$1, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                      CityLandmarkIcon(city: p.$1, size: 46),
+                      const SizedBox(height: 6),
+                      Text(
+                        p.$1,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                      ),
                     ],
                   ),
                 ),

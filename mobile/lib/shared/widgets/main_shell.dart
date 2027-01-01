@@ -32,7 +32,22 @@ class MainShell extends ConsumerWidget {
       extendBody: true,
       body: Stack(
         children: [
-          IndexedStack(index: tab, children: pages),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, anim) => FadeTransition(
+              opacity: anim,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.985, end: 1.0).animate(anim),
+                child: child,
+              ),
+            ),
+            child: KeyedSubtree(
+              key: ValueKey<int>(tab),
+              child: pages[tab],
+            ),
+          ),
           Positioned(
             left: 0,
             right: 0,

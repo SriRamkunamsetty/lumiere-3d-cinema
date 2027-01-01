@@ -16,19 +16,34 @@ class TicketsScreen extends ConsumerWidget {
     final ticketsAsync = ref.watch(userTicketsProvider);
 
     return Scaffold(
+      backgroundColor: context.bg,
       appBar: AppBar(title: const Text('My Tickets')),
       body: ticketsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.gold)),
-        error: (err, _) => Center(child: Text('Error loading tickets: $err')),
+        loading: () => Center(child: CircularProgressIndicator(color: context.ink)),
+        error: (err, _) => Center(
+          child: Text('Error loading tickets: $err', style: TextStyle(color: context.mutedText)),
+        ),
         data: (tickets) {
           if (tickets.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'No tickets booked yet. Select a movie and reserve luxury sofa seats in the 3D auditorium!',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.textSecondary),
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.confirmation_num_outlined, size: 48, color: context.mutedText),
+                    const SizedBox(height: 12),
+                    Text(
+                      'No tickets booked yet',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: context.ink),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Pick a movie and reserve luxury sofa seats in the 3D auditorium.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: context.mutedText, fontSize: 13),
+                    ),
+                  ],
                 ),
               ),
             );
@@ -52,11 +67,14 @@ class _DigitalTicketCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isConfirmed = ticket.status == 'confirmed';
+    final statusColor = isConfirmed ? AppColors.success : AppColors.warning;
+
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: AppColors.gold.withValues(alpha: 0.45)),
+        color: context.cardBg,
+        borderRadius: BorderRadius.circular(AppRadii.xl),
+        border: Border.all(color: context.borderCol),
       ),
       padding: const EdgeInsets.all(18),
       child: Column(
@@ -64,32 +82,54 @@ class _DigitalTicketCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Text('LUMIERE', style: TextStyle(letterSpacing: 3, fontSize: 11, color: AppColors.gold, fontWeight: FontWeight.w700)),
+              Text(
+                'LUMIERE',
+                style: TextStyle(
+                  letterSpacing: 3,
+                  fontSize: 11,
+                  color: context.mutedText,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
               const Spacer(),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 decoration: BoxDecoration(
-                  color: (ticket.status == 'confirmed' ? AppColors.success : AppColors.warning).withValues(alpha: 0.18),
+                  color: statusColor.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(AppRadii.pill),
                 ),
                 child: Text(
                   ticket.status.toUpperCase(),
                   style: TextStyle(
                     fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: ticket.status == 'confirmed' ? AppColors.success : AppColors.warning,
+                    fontWeight: FontWeight.w800,
+                    color: statusColor,
                   ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          Text(ticket.movieTitle, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+          Text(
+            ticket.movieTitle,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: context.ink,
+              letterSpacing: -0.3,
+            ),
+          ),
           const SizedBox(height: 4),
-          Text('${ticket.cinemaName} • ${ticket.hallName}', style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+          Text(
+            '${ticket.cinemaName} • ${ticket.hallName}',
+            style: TextStyle(fontSize: 12.5, color: context.mutedText),
+          ),
           const SizedBox(height: 6),
-          Text(DateFormat('EEE, d MMM yyyy • hh:mm a').format(ticket.startsAt), style: const TextStyle(fontSize: 12.5, color: AppColors.gold)),
-          const Divider(height: 24, color: AppColors.hairline),
+          Text(
+            DateFormat('EEE, d MMM yyyy • hh:mm a').format(ticket.startsAt),
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: context.ink),
+          ),
+          Divider(height: 24, color: context.borderCol),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -97,12 +137,25 @@ class _DigitalTicketCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('SEATS', style: TextStyle(fontSize: 10, letterSpacing: 1.4, color: AppColors.textTertiary)),
-                    const SizedBox(height: 2),
-                    Text(ticket.seatCodes.join(', '), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                    Text(
+                      'SEATS',
+                      style: TextStyle(fontSize: 10, letterSpacing: 1.4, color: context.mutedText),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      ticket.seatCodes.join(', '),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: context.ink),
+                    ),
                     const SizedBox(height: 10),
-                    Text('Booking ID: ${ticket.bookingCode}', style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
-                    Text('Paid: ${CurrencyFormatter.formatPaise(ticket.totalPaise)}', style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+                    Text(
+                      'Booking ID: ${ticket.bookingCode}',
+                      style: TextStyle(fontSize: 11.5, color: context.mutedText),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Paid: ${CurrencyFormatter.formatPaise(ticket.totalPaise)}',
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: context.ink),
+                    ),
                   ],
                 ),
               ),
@@ -111,7 +164,8 @@ class _DigitalTicketCard extends StatelessWidget {
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(AppRadii.sm),
+                    borderRadius: BorderRadius.circular(AppRadii.md),
+                    border: Border.all(color: context.borderCol),
                   ),
                   child: QrImageView(
                     data: ticket.qrPayload!,

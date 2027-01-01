@@ -39,8 +39,10 @@ export interface FlutterIncomingMessage {
     | "setScreenBrightness"
     | "setCameraMode"
     | "clearSelection"
+    | "toggleSeat"
     | "setGraphicsQuality"
-    | "recommendBestSeats";
+    | "recommendBestSeats"
+    | "captureSnapshot";
   payload?: unknown;
 }
 
@@ -55,6 +57,7 @@ export interface BridgeOutgoingEvent {
     | "onCameraModeChanged"
     | "onSelectionRejected"
     | "onBestSeatsRecommended"
+    | "onSnapshotReady"
     | "onError";
   data?: unknown;
 }

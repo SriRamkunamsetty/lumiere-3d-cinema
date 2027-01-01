@@ -20,21 +20,21 @@ export const STATUS_VISUALS: Record<
     roughness: 0.72,
   },
   selected: {
-    color: 0x2c8cff,
-    emissive: 0x1e6fff,
-    emissiveIntensity: 0.78,
-    roughness: 0.42,
+    color: 0x2563eb,
+    emissive: 0x38bdf8,
+    emissiveIntensity: 1.05,
+    roughness: 0.34,
   },
   booked: {
     color: 0x8f242c,
     emissive: 0x3b090d,
-    emissiveIntensity: 0.26,
+    emissiveIntensity: 0.24,
     roughness: 0.85,
   },
   held: {
     color: 0xd99226,
     emissive: 0x6b4308,
-    emissiveIntensity: 0.38,
+    emissiveIntensity: 0.36,
     roughness: 0.62,
   },
   unavailable: {
@@ -61,7 +61,10 @@ export function applySeatStateToMaterial(
   isSelected: boolean,
   category: SeatCategory,
   isHovered: boolean,
+  isBestSeat = false,
+  hasAnySelection = false,
 ): void {
+  // Selected seat ALWAYS shines brightly above everything else!
   if (isSelected) {
     const v = STATUS_VISUALS.selected;
     mat.color.setHex(v.color);
@@ -71,8 +74,40 @@ export function applySeatStateToMaterial(
     return;
   }
 
+  // Focus mode: when the customer selects 1+ seats, ALL remaining seats quiet down cleanly
+  // (no competing sky-blue Best Seats glow or loud emissives) so ONLY selected seats stand out!
+  if (hasAnySelection) {
+    if (status === "booked") {
+      mat.color.setHex(0x4b2025);
+      mat.emissive.setHex(0x000000);
+      mat.emissiveIntensity = 0.0;
+      mat.roughness = 0.92;
+      return;
+    }
+    if (status === "held") {
+      mat.color.setHex(0x524228);
+      mat.emissive.setHex(0x000000);
+      mat.emissiveIntensity = 0.0;
+      mat.roughness = 0.88;
+      return;
+    }
+    // Calm muted neutral matte slate for all other available/unavailable seats
+    mat.color.setHex(isHovered ? 0x4b5563 : 0x2a2e36);
+    mat.emissive.setHex(isHovered ? 0x1e293b : 0x000000);
+    mat.emissiveIntensity = isHovered ? 0.18 : 0.0;
+    mat.roughness = 0.9;
+    return;
+  }
+
+  // Idle state (nothing selected yet): show rich luxury tones + soft glowing Best Seats
   if (status === "available") {
-    // Blend luxury category velvet with subtle green availability glow so the auditorium stays photorealistic
+    if (isBestSeat) {
+      mat.color.setHex(0x55b8ff);
+      mat.emissive.setHex(0x289bff);
+      mat.emissiveIntensity = isHovered ? 0.68 : 0.44;
+      mat.roughness = 0.46;
+      return;
+    }
     const cat = new THREE.Color(CATEGORY_BASE[category]);
     const availTint = new THREE.Color(STATUS_VISUALS.available.color);
     mat.color.copy(cat).lerp(availTint, isHovered ? 0.48 : 0.22);

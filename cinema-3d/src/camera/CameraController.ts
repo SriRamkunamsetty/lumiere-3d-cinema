@@ -2,14 +2,15 @@ import type { CameraMode } from "../types";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
-// Auditorium interior bounds (Three.js Y-up, screen at Z = -8.9, back wall at Z = +8.5)
+// Strict INNER auditorium bounds so the camera can NEVER clip behind the rear wall,
+// through side acoustic walls, or above the ceiling — while wide portrait FOV shows the ENTIRE hall!
 const BOUNDS = {
-  minX: -6.4,
-  maxX: 6.4,
-  minY: 1.0,
-  maxY: 6.6,
-  minZ: -7.8,
-  maxZ: 7.9,
+  minX: -6.55,
+  maxX: 6.55,
+  minY: 0.75,
+  maxY: 6.55,
+  minZ: -8.0,
+  maxZ: 7.8,
 };
 
 const SCREEN_CENTER = new THREE.Vector3(0, 3.35, -8.9);
@@ -18,17 +19,18 @@ const PRESETS: Record<
   Exclude<CameraMode, "seat" | "screen_view">,
   { pos: THREE.Vector3; target: THREE.Vector3 }
 > = {
+  // Elevated rear-center inside the auditorium: reveals ALL rows A–G + BOTH walls + giant screen!
   overview: {
-    pos: new THREE.Vector3(4.9, 4.45, 7.0),
-    target: new THREE.Vector3(-0.3, 2.15, -3.6),
+    pos: new THREE.Vector3(0.0, 5.75, 7.6),
+    target: new THREE.Vector3(0.0, 1.75, -3.2),
   },
   front: {
-    pos: new THREE.Vector3(0.0, 3.35, 6.8),
-    target: new THREE.Vector3(0.0, 2.65, -8.5),
+    pos: new THREE.Vector3(0.0, 3.15, 6.6),
+    target: new THREE.Vector3(0.0, 2.95, -8.5),
   },
   free: {
-    pos: new THREE.Vector3(-3.8, 3.2, 4.8),
-    target: new THREE.Vector3(0.4, 2.5, -6.5),
+    pos: new THREE.Vector3(-4.2, 3.85, 6.8),
+    target: new THREE.Vector3(0.2, 2.15, -4.5),
   },
 };
 
@@ -52,20 +54,18 @@ export class CameraController {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.065;
     this.controls.enablePan = true;
-    this.controls.maxDistance = 16.5;
-    this.controls.minDistance = 1.6;
-    this.controls.maxPolarAngle = Math.PI * 0.56;
-    this.controls.minPolarAngle = Math.PI * 0.14;
-    this.controls.rotateSpeed = 0.58;
-    this.controls.zoomSpeed = 0.72;
-    this.controls.panSpeed = 0.55;
+    this.controls.maxDistance = 17.5;
+    this.controls.minDistance = 0.85;
+    this.controls.maxPolarAngle = Math.PI * 0.78;
+    this.controls.minPolarAngle = 0.08;
+    this.controls.rotateSpeed = 0.65;
+    this.controls.zoomSpeed = 1.1;
+    this.controls.panSpeed = 0.65;
 
-    // Cancel auto-transition when user interacts directly
     this.controls.addEventListener("start", () => {
       this.transitioning = false;
     });
 
-    // Apply initial hero overview instantaneously
     this.camera.position.copy(PRESETS.overview.pos);
     this.controls.target.copy(PRESETS.overview.target);
     this.controls.update();
@@ -87,7 +87,6 @@ export class CameraController {
       );
       this.transitioning = true;
     } else if (mode === "screen_view" && seatWorldPos) {
-      // Simulated eye-level perspective from the selected seat toward the screen
       this.goalPos.set(
         THREE.MathUtils.clamp(seatWorldPos.x, BOUNDS.minX, BOUNDS.maxX),
         THREE.MathUtils.clamp(seatWorldPos.y + 1.16, BOUNDS.minY, BOUNDS.maxY),
@@ -123,7 +122,6 @@ export class CameraController {
 
     this.controls.update();
 
-    // Clamp camera strictly inside the auditorium walls
     this.camera.position.x = THREE.MathUtils.clamp(this.camera.position.x, BOUNDS.minX, BOUNDS.maxX);
     this.camera.position.y = THREE.MathUtils.clamp(this.camera.position.y, BOUNDS.minY, BOUNDS.maxY);
     this.camera.position.z = THREE.MathUtils.clamp(this.camera.position.z, BOUNDS.minZ, BOUNDS.maxZ);

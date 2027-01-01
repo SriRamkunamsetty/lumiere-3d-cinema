@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/models/cinema_models.dart';
 import '../../../shared/providers/app_providers.dart';
+import '../../../shared/widgets/liquid_motion.dart';
 import '../../../shared/widgets/smart_movie_image.dart';
 import '../../cinemas/presentation/nearby_cinemas_screen.dart';
 
@@ -112,23 +113,26 @@ class HomeScreen extends ConsumerWidget {
                         Row(
                           children: [
                             _QuickTile(
-                              label: 'Movies',
-                              icon: Icons.movie_creation_rounded,
-                              tint: const Color(0xFF6D4AFF),
-                              onTap: () => ref.read(selectedGenreFilterProvider.notifier).state = 'All',
-                            ),
-                            const SizedBox(width: 10),
-                            _QuickTile(
                               label: '3D Hall',
-                              icon: Icons.view_in_ar_rounded,
-                              tint: const Color(0xFFE50938),
+                              assetPath: 'assets/icons/icon_3dhall.jpg',
+                              tintLight: const Color(0xFFFFF1F3),
+                              tintDark: const Color(0xFF281319),
                               onTap: () => context.push('/cinema-3d'),
                             ),
                             const SizedBox(width: 10),
                             _QuickTile(
+                              label: 'Movies',
+                              assetPath: 'assets/icons/icon_movies.jpg',
+                              tintLight: const Color(0xFFF3F0FF),
+                              tintDark: const Color(0xFF1D1730),
+                              onTap: () => ref.read(selectedGenreFilterProvider.notifier).state = 'All',
+                            ),
+                            const SizedBox(width: 10),
+                            _QuickTile(
                               label: 'Telugu',
-                              icon: Icons.local_fire_department_rounded,
-                              tint: const Color(0xFFD97706),
+                              assetPath: 'assets/icons/icon_telugu.jpg',
+                              tintLight: const Color(0xFFFFF9E8),
+                              tintDark: const Color(0xFF272010),
                               onTap: () => ref.read(selectedGenreFilterProvider.notifier).state = 'Telugu',
                             ),
                           ],
@@ -302,30 +306,61 @@ class HomeScreen extends ConsumerWidget {
 }
 
 class _QuickTile extends StatelessWidget {
-  const _QuickTile({required this.label, required this.icon, required this.tint, required this.onTap});
+  const _QuickTile({
+    required this.label,
+    required this.assetPath,
+    required this.tintLight,
+    required this.tintDark,
+    required this.onTap,
+  });
+
   final String label;
-  final IconData icon;
-  final Color tint;
+  final String assetPath;
+  final Color tintLight;
+  final Color tintDark;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = context.isDark;
     return Expanded(
-      child: InkWell(
+      child: LiquidTap(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+        scaleDown: 0.93,
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 14),
+          padding: const EdgeInsets.fromLTRB(8, 10, 8, 12),
           decoration: BoxDecoration(
-            color: context.isDark ? tint.withValues(alpha: 0.14) : tint.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: context.borderCol),
+            color: isDark ? tintDark : tintLight,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: context.borderCol.withValues(alpha: isDark ? 0.9 : 0.7)),
+            boxShadow: isDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
           ),
           child: Column(
             children: [
-              Icon(icon, color: tint, size: 28),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: SizedBox(
+                  width: 58,
+                  height: 58,
+                  child: isDark
+                      ? Image.asset(assetPath, fit: BoxFit.cover)
+                      : ColorFiltered(
+                          // Seamlessly melts pure white icon background into pastel card!
+                          colorFilter: ColorFilter.mode(tintLight, BlendMode.multiply),
+                          child: Image.asset(assetPath, fit: BoxFit.cover),
+                        ),
+                ),
+              ),
               const SizedBox(height: 6),
-              Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+              Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
             ],
           ),
         ),

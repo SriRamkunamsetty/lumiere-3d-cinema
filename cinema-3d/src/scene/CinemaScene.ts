@@ -83,12 +83,10 @@ export class CinemaScene {
     this.scene.environmentIntensity = 0.28;
     pmrem.dispose();
 
-    this.camera = new THREE.PerspectiveCamera(
-      48,
-      Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight),
-      0.1,
-      65,
-    );
+    const aspect = Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight);
+    // Wider dynamic vertical FOV on portrait phones so ALL rows + full screen fit effortlessly!
+    const adaptiveFov = aspect < 0.85 ? 74 : aspect < 1.1 ? 60 : 48;
+    this.camera = new THREE.PerspectiveCamera(adaptiveFov, aspect, 0.1, 80);
 
     this.cameraCtrl = new CameraController(this.camera, this.renderer.domElement, (mode) => {
       this.callbacks.onCameraMode?.(mode);
@@ -383,12 +381,116 @@ export class CinemaScene {
         case "clearSelection":
           this.clearSelection();
           break;
+        case "toggleSeat": {
+          const p = msg.payload as { seatCode?: string } | undefined;
+          if (p?.seatCode) {
+            this.toggleSeatByCode(p.seatCode);
+          }
+          break;
+        }
         case "setGraphicsQuality":
           this.setQuality(((msg.payload as { quality?: GraphicsQuality })?.quality) ?? "medium");
           break;
         case "recommendBestSeats":
           this.recommendBestSeats();
           break;
+        case "captureSnapshot": {
+          // Temporarily switch to a crisp 16:10 wide-angle panoramic overview of the ENTIRE theater
+          // with glowing 3D beacon markers above every selected seat, then restore synchronously (zero flicker)!
+          const prevPos = this.camera.position.clone();
+          const prevQuat = this.camera.quaternion.clone();
+          const prevFov = this.camera.fov;
+          const prevAspect = this.camera.aspect;
+          const prevTarget = this.cameraCtrl.controls.target.clone();
+          const prevSize = new THREE.Vector2();
+          this.renderer.getSize(prevSize);
+
+          const snapW = 800;
+          const snapH = 500;
+          const tempGroup = new THREE.Group();
+          const tempGeos: THREE.BufferGeometry[] = [];
+          const tempMats: THREE.Material[] = [];
+
+          // Add vivid floating beacon pins & glowing floor/seat halos on every selected seat
+          const selected = this.seats.getSelectedSeats();
+          const ringGeo = new THREE.RingGeometry(0.32, 0.48, 32);
+          const haloMat = new THREE.MeshBasicMaterial({
+            color: 0x38bdf8,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.95,
+            depthTest: false,
+          });
+          const pinGeo = new THREE.ConeGeometry(0.24, 0.56, 20);
+          const pinMat = new THREE.MeshBasicMaterial({
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0.96,
+            depthTest: false,
+          });
+          const coreGeo = new THREE.SphereGeometry(0.14, 16, 16);
+          const coreMat = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            depthTest: false,
+          });
+          tempGeos.push(ringGeo, pinGeo, coreGeo);
+          tempMats.push(haloMat, pinMat, coreMat);
+
+          for (const s of selected) {
+            const p = s.worldPos;
+            const ring = new THREE.Mesh(ringGeo, haloMat);
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.set(p.x, p.y + 0.62, p.z);
+            ring.renderOrder = 999;
+
+            const pin = new THREE.Mesh(pinGeo, pinMat);
+            pin.rotation.x = Math.PI; // point downward at seat
+            pin.position.set(p.x, p.y + 1.38, p.z);
+            pin.renderOrder = 1000;
+
+            const core = new THREE.Mesh(coreGeo, coreMat);
+            core.position.set(p.x, p.y + 1.62, p.z);
+            core.renderOrder = 1001;
+
+            tempGroup.add(ring, pin, core);
+          }
+          if (selected.length > 0) {
+            this.scene.add(tempGroup);
+          }
+
+          // Wide architectural overview showing screen + all rows A–G cleanly
+          this.renderer.setSize(snapW, snapH, false);
+          this.camera.aspect = snapW / snapH;
+          this.camera.fov = 58;
+          this.camera.position.set(0.0, 5.85, 7.85);
+          this.camera.lookAt(0.0, 1.55, -2.8);
+          this.camera.updateProjectionMatrix();
+
+          this.renderer.render(this.scene, this.camera);
+          const dataUrl = this.renderer.domElement.toDataURL("image/jpeg", 0.78);
+
+          // Clean up temporary beacons & restore user's exact live camera & canvas size
+          if (selected.length > 0) {
+            this.scene.remove(tempGroup);
+          }
+          tempGeos.forEach((g) => g.dispose());
+          tempMats.forEach((m) => m.dispose());
+
+          this.renderer.setSize(prevSize.x, prevSize.y, false);
+          this.camera.aspect = prevAspect;
+          this.camera.fov = prevFov;
+          this.camera.position.copy(prevPos);
+          this.camera.quaternion.copy(prevQuat);
+          this.cameraCtrl.controls.target.copy(prevTarget);
+          this.camera.updateProjectionMatrix();
+          this.renderer.render(this.scene, this.camera);
+
+          this.bridge.emit({
+            event: "onSnapshotReady",
+            data: { dataUrl },
+          });
+          break;
+        }
       }
     });
   }
@@ -411,7 +513,9 @@ export class CinemaScene {
   private onResize = (): void => {
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
-    this.camera.aspect = w / h;
+    const aspect = w / h;
+    this.camera.aspect = aspect;
+    this.camera.fov = aspect < 0.85 ? 74 : aspect < 1.1 ? 60 : 48;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
   };

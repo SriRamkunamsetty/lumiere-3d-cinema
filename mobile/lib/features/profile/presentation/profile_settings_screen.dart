@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/providers/app_providers.dart';
+import '../../../shared/widgets/liquid_motion.dart';
 import '../../../shared/widgets/lumiere_logo.dart';
 import '../../cinemas/presentation/nearby_cinemas_screen.dart';
 
@@ -39,25 +40,134 @@ class ProfileSettingsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
         children: [
-          // Big District-style Oval Avatar Profile Header (matching screenshot #5)
+          // Big District-style Oval Avatar Profile Header with Mood Bubble + 3D Clapperboard Badge + Pass Banner
           Center(
             child: Column(
               children: [
-                Container(
-                  width: 96,
-                  height: 118,
-                  decoration: BoxDecoration(
-                    color: context.elevBg,
-                    borderRadius: BorderRadius.circular(56),
-                    border: Border.all(color: context.borderCol),
+                SizedBox(
+                  width: 170,
+                  height: 138,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        width: 102,
+                        height: 126,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: context.isDark
+                                ? [const Color(0xFF282830), const Color(0xFF141418)]
+                                : [const Color(0xFFF3F3F6), const Color(0xFFDCDCE3)],
+                          ),
+                          borderRadius: BorderRadius.circular(58),
+                          border: Border.all(color: context.borderCol),
+                        ),
+                        child: const Center(child: LumiereLogo(size: 56, showGlow: false)),
+                      ),
+                      Positioned(
+                        top: 0,
+                        right: 4,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: context.cardBg,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: context.borderCol),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.08),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: const Text('Mood Today?', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600)),
+                        ),
+                      ),
+                      Positioned(
+                        right: 12,
+                        bottom: 22,
+                        child: Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF6D4AFF).withValues(alpha: 0.25),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.asset('assets/icons/icon_movies.jpg', fit: BoxFit.cover),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  child: const Center(child: LumiereLogo(size: 62, showGlow: false)),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 Text(displayName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
                 Text(displayEmail, style: TextStyle(fontSize: 12.5, color: context.mutedText)),
               ],
+            ),
+          ),
+
+          const SizedBox(height: 18),
+          // Luxury Monochrome Lumiere Pass Card (matching District screenshot #5)
+          LiquidTap(
+            onTap: () => context.push('/cinema-3d'),
+            child: Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF1F1F24), Color(0xFF0A0A0D)],
+                ),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: context.isDark ? 0.5 : 0.16),
+                    blurRadius: 18,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Lumiere 3D Pass',
+                          style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Priority sofa seats • Free 3D preview',
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.68), fontSize: 12),
+                        ),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'Explore 3D Hall  ›',
+                          style: TextStyle(color: Color(0xFFD4AF66), fontSize: 12.5, fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const LumiereLogo(size: 52, showGlow: true),
+                ],
+              ),
             ),
           ),
 
@@ -66,13 +176,15 @@ class ProfileSettingsScreen extends ConsumerWidget {
           _GroupedCard(
             children: [
               _SettingRow(
-                icon: Icons.confirmation_num_outlined,
+                icon: Icons.confirmation_num_rounded,
+                iconBg: const Color(0xFF6D4AFF),
                 title: 'My Bookings & QR Tickets',
                 onTap: () => context.push('/tickets'),
               ),
               _Divider(),
               _SettingRow(
                 icon: Icons.view_in_ar_rounded,
+                iconBg: const Color(0xFFE50938),
                 title: 'Open 3D Cinema Auditorium',
                 onTap: () => context.push('/cinema-3d'),
               ),
@@ -84,14 +196,16 @@ class ProfileSettingsScreen extends ConsumerWidget {
           _GroupedCard(
             children: [
               _SettingRow(
-                icon: Icons.location_on_outlined,
+                icon: Icons.location_on_rounded,
+                iconBg: const Color(0xFF0EA5E9),
                 title: 'Location',
                 trailingText: city,
                 onTap: () => showCityPickerSheet(context, ref),
               ),
               _Divider(),
               _SettingRow(
-                icon: Icons.palette_outlined,
+                icon: Icons.palette_rounded,
+                iconBg: const Color(0xFFD97706),
                 title: 'Appearance',
                 trailingText: switch (themeMode) {
                   ThemeMode.light => 'Light',
@@ -103,14 +217,23 @@ class ProfileSettingsScreen extends ConsumerWidget {
               _Divider(),
               _SettingRow(
                 icon: Icons.speed_rounded,
+                iconBg: const Color(0xFF10B981),
                 title: '3D Graphics Quality',
                 trailingText: quality == 'low' ? 'Eco' : quality == 'high' ? 'Ultra' : 'Balanced',
                 onTap: () => _showQualitySheet(context, ref, quality),
               ),
               _Divider(),
               SwitchListTile(
-                secondary: Icon(Icons.notifications_outlined, color: context.mutedText),
-                title: const Text('Showtime Alerts', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500)),
+                secondary: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEC4899).withValues(alpha: context.isDark ? 0.22 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.notifications_rounded, color: Color(0xFFEC4899), size: 19),
+                ),
+                title: const Text('Showtime Alerts', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
                 value: notifEnabled,
                 onChanged: (v) => ref.read(notificationsEnabledProvider.notifier).state = v,
               ),
@@ -123,6 +246,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
             children: [
               _SettingRow(
                 icon: isSignedIn ? Icons.logout_rounded : Icons.login_rounded,
+                iconBg: const Color(0xFF6366F1),
                 title: isSignedIn ? 'Sign Out' : 'Sign In / Create Account',
                 onTap: () async {
                   if (isSignedIn) {
@@ -136,6 +260,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
               _Divider(),
               _SettingRow(
                 icon: Icons.replay_rounded,
+                iconBg: const Color(0xFF14B8A6),
                 title: 'Replay Onboarding Intro',
                 onTap: () async {
                   await ref.read(onboardingDoneProvider.notifier).reset();
@@ -145,6 +270,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
               _Divider(),
               _SettingRow(
                 icon: Icons.delete_outline_rounded,
+                iconBg: const Color(0xFFEF4444),
                 title: 'Clear Local Ticket Cache',
                 onTap: () async {
                   final p = await SharedPreferences.getInstance();
@@ -267,16 +393,31 @@ class _Divider extends StatelessWidget {
 }
 
 class _SettingRow extends StatelessWidget {
-  const _SettingRow({required this.icon, required this.title, this.trailingText, required this.onTap});
+  const _SettingRow({
+    required this.icon,
+    required this.iconBg,
+    required this.title,
+    this.trailingText,
+    required this.onTap,
+  });
   final IconData icon;
+  final Color iconBg;
   final String title;
   final String? trailingText;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => ListTile(
-        leading: Icon(icon, color: context.mutedText, size: 22),
-        title: Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500)),
+        leading: Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: iconBg.withValues(alpha: context.isDark ? 0.22 : 0.12),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, color: iconBg, size: 19),
+        ),
+        title: Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

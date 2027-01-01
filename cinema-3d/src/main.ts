@@ -21,8 +21,11 @@ const nowPlayingEl = document.getElementById("now-playing")!;
 const uploadBtn = document.getElementById("btn-upload-video") as HTMLButtonElement;
 const uploadInput = document.getElementById("video-upload-input") as HTMLInputElement;
 const selTitle = document.getElementById("sel-title")!;
+const selCountPill = document.getElementById("sel-count-pill");
 const selChips = document.getElementById("sel-chips")!;
 const fareTotal = document.getElementById("fare-total")!;
+const fareOrig = document.getElementById("fare-orig");
+const fareDiscount = document.getElementById("fare-discount");
 const fareMeta = document.getElementById("fare-meta")!;
 const bookBtn = document.getElementById("btn-book") as HTMLButtonElement;
 const maxQtySel = document.getElementById("max-qty") as HTMLSelectElement;
@@ -59,39 +62,62 @@ function fmtTime(sec: number): string {
 }
 
 function calcFare(seats: ManagedSeat[]) {
-  const subtotal = seats.reduce((sum, s) => sum + s.pricePaise, 0);
+  const originalSubtotal = seats.reduce((sum, s) => sum + s.pricePaise, 0);
+  const discountPct = seats.length >= 3 ? 25 : seats.length === 2 ? 10 : 0;
+  const discountPaise = Math.round((originalSubtotal * discountPct) / 100);
+  const subtotal = originalSubtotal - discountPaise;
   const convenience = seats.length * 3500; // ₹35/seat
   const gst = Math.round(convenience * 0.18);
-  return { subtotal, convenience, gst, total: subtotal + convenience + gst };
+  return {
+    originalTotal: originalSubtotal + convenience + gst,
+    discountPct,
+    discountPaise,
+    subtotal,
+    convenience,
+    gst,
+    total: subtotal + convenience + gst,
+  };
 }
 
 function renderSelectionSheet(seats: ManagedSeat[]) {
   if (!seats.length) {
-    selTitle.textContent = "Tap any seat in 3D to select";
+    selTitle.textContent = "Tap seats";
+    if (selCountPill) selCountPill.textContent = "0 Seats";
     selChips.innerHTML = "";
     fareTotal.textContent = "₹0";
-    fareMeta.textContent = "Regular ₹320 • Premium ₹480 • VIP ₹720 • Recliner ₹1,150";
+    if (fareOrig) fareOrig.style.display = "none";
+    if (fareDiscount) fareDiscount.style.display = "none";
+    fareMeta.textContent = "2+ seats: up to 25% off";
     bookBtn.disabled = true;
-    bookBtn.textContent = "Select Seats";
+    bookBtn.textContent = "Proceed to Pay →";
     return;
   }
 
   const fare = calcFare(seats);
-  selTitle.textContent = `${seats.length} Ticket${seats.length > 1 ? "s" : ""} Selected`;
-  selChips.innerHTML = seats
-    .sort((a, b) => a.seatCode.localeCompare(b.seatCode))
-    .map(
-      (s) =>
-        `<span class="seat-chip">${s.seatCode} • ${s.category.toUpperCase()} ₹${Math.round(s.pricePaise / 100)} <button data-rm="${s.seatCode}" title="Remove seat">×</button></span>`,
-    )
-    .join("");
-  selChips.querySelectorAll<HTMLButtonElement>("[data-rm]").forEach((btn) => {
-    btn.addEventListener("click", () => cinema.toggleSeatByCode(btn.dataset.rm!));
-  });
+  const codes = seats.map((s) => s.seatCode).sort();
+  selTitle.textContent = codes.join(", ");
+  if (selCountPill) {
+    selCountPill.textContent = `${seats.length} ${seats.length === 1 ? "Seat" : "Seats"}`;
+  }
+  selChips.innerHTML = "";
   fareTotal.textContent = `₹${Math.round(fare.total / 100).toLocaleString("en-IN")}`;
-  fareMeta.textContent = `Base ₹${Math.round(fare.subtotal / 100)} + Fee & GST ₹${Math.round((fare.convenience + fare.gst) / 100)}`;
+  if (fare.discountPct > 0) {
+    if (fareOrig) {
+      fareOrig.style.display = "inline";
+      fareOrig.textContent = `₹${Math.round(fare.originalTotal / 100).toLocaleString("en-IN")}`;
+    }
+    if (fareDiscount) {
+      fareDiscount.style.display = "inline-flex";
+      fareDiscount.textContent = `${fare.discountPct}% OFF`;
+    }
+    fareMeta.textContent = seats.length >= 3 ? "Group Offer • 3+ seats" : "Duo Offer • 2 seats";
+  } else {
+    if (fareOrig) fareOrig.style.display = "none";
+    if (fareDiscount) fareDiscount.style.display = "none";
+    fareMeta.textContent = `Add 1 more seat to save 10%`;
+  }
   bookBtn.disabled = false;
-  bookBtn.textContent = "Book Tickets";
+  bookBtn.textContent = "Proceed to Pay →";
 }
 
 function applySnapshotTo3D() {
@@ -364,6 +390,39 @@ bookBtn.addEventListener("click", async () => {
       showToast("Reservation timer expired. Seats released.");
     }
   }, 1000);
+});
+
+// Dual-capsule glass control buttons
+document.getElementById("btn-reset-seats")?.addEventListener("click", () => {
+  cinema.clearSelection();
+  showToast("Selection cleared");
+});
+document.getElementById("btn-view-legend")?.addEventListener("click", () => {
+  modalContent.innerHTML = `
+    <h2>Seat States & Pricing</h2>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:12px">${hallParam}</div>
+    <div class="fare-row"><span><i class="sw se" style="margin-right:6px"></i>Selected</span><span>Highlighted in cyan</span></div>
+    <div class="fare-row"><span><i class="sw un" style="margin-right:6px"></i>Available</span><span>Tap to reserve</span></div>
+    <div class="fare-row"><span><i class="sw he" style="margin-right:6px"></i>Held (5 min)</span><span>Reserved temporarily</span></div>
+    <div class="fare-row"><span><i class="sw bo" style="margin-right:6px"></i>Occupied</span><span>Already booked</span></div>
+    <div class="fare-row total"><span>Executive (A–B)</span><span style="color:var(--gold)">₹320</span></div>
+    <div class="fare-row"><span>Premium (C–D)</span><span style="color:var(--gold)">₹480</span></div>
+    <div class="fare-row"><span>VIP Sofa (E–F)</span><span style="color:var(--gold)">₹720</span></div>
+    <div class="fare-row"><span>Club Recliner (G)</span><span style="color:var(--gold)">₹1,150</span></div>
+    <button class="btn gold-cta" id="m-close-leg" style="width:100%;margin-top:14px">Done</button>
+  `;
+  modalBackdrop.classList.add("open");
+  modalContent.querySelector("#m-close-leg")?.addEventListener("click", () => modalBackdrop.classList.remove("open"));
+});
+document.getElementById("btn-share-map")?.addEventListener("click", async () => {
+  const selected = cinema.getSelectedSeats().map((s) => s.seatCode).sort();
+  const shareUrl = `${window.location.origin}${window.location.pathname}?show=${encodeURIComponent(activeShowId)}&seats=${encodeURIComponent(selected.join(","))}`;
+  try {
+    await navigator.clipboard.writeText(shareUrl);
+    showToast("Proposed seat-map link copied! (Not yet booked)");
+  } catch {
+    showToast(selected.length ? `Proposed seats: ${selected.join(", ")}` : "Select seats to share");
+  }
 });
 
 // Boot the auditorium immediately

@@ -39,6 +39,9 @@ cinema-3d/public/videos/*.mp4
 cinema-3d/public/videos/*.webm
 cinema-3d/public/videos/*.mov
 cinema-3d/public/videos/active-trailer.json
+mobile/assets/cinema3d/videos/*.mp4
+mobile/assets/cinema3d/videos/*.webm
+mobile/assets/cinema3d/videos/*.mov
 
 # OS & editor files
 .DS_Store

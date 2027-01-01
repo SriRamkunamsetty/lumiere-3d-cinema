@@ -27,6 +27,11 @@ const DEFAULT_PRICES: Record<SeatCategory, number> = {
   accessible: 32000,
 };
 
+const PRIORITY_BEST_SEATS = new Set([
+  "D4", "D5", "D6", "D7",
+  "E4", "E5", "E6", "E7",
+]);
+
 export class SeatManager {
   private seatsByMesh = new Map<string, ManagedSeat>();
   private seatsById = new Map<string, ManagedSeat>();
@@ -57,7 +62,6 @@ export class SeatManager {
       const userCat = (node.userData?.category as SeatCategory | undefined) ?? this.inferCategory(rowLabel, seatNumber);
       const upholsteryMat = createUpholsteryMaterial(userCat);
 
-      // Find upholstery primitive inside glTF multi-material Group (or single Mesh)
       node.traverse((child) => {
         if ((child as THREE.Mesh).isMesh) {
           const m = child as THREE.Mesh;
@@ -95,9 +99,9 @@ export class SeatManager {
       };
       this.seatsByMesh.set(meshName, managed);
       this.seatsById.set(managed.seatId, managed);
-      this.refreshVisual(managed);
     }
 
+    this.refreshAllVisuals();
     return this.seatsByMesh.size;
   }
 
@@ -148,7 +152,6 @@ export class SeatManager {
       seat.isAccessible = Boolean(rec.isAccessible ?? rec.category === "accessible");
       this.seatsById.set(seat.seatId, seat);
 
-      // If another user booked/held a seat the current user had selected, evict it cleanly
       if (
         this.selectedMeshNames.has(seat.meshName) &&
         seat.status !== "available" &&
@@ -157,8 +160,8 @@ export class SeatManager {
         this.selectedMeshNames.delete(seat.meshName);
         evictedCodes.push(seat.seatCode);
       }
-      this.refreshVisual(seat);
     }
+    this.refreshAllVisuals();
     return evictedCodes;
   }
 
@@ -172,7 +175,7 @@ export class SeatManager {
 
     if (this.selectedMeshNames.has(meshName)) {
       this.selectedMeshNames.delete(meshName);
-      this.refreshVisual(seat);
+      this.refreshAllVisuals();
       return { action: "deselected", seat };
     }
 
@@ -185,17 +188,14 @@ export class SeatManager {
     }
 
     this.selectedMeshNames.add(meshName);
-    this.refreshVisual(seat);
+    this.refreshAllVisuals();
     return { action: "selected", seat };
   }
 
   clearSelection(): void {
-    const prev = Array.from(this.selectedMeshNames);
+    if (this.selectedMeshNames.size === 0) return;
     this.selectedMeshNames.clear();
-    for (const name of prev) {
-      const seat = this.seatsByMesh.get(name);
-      if (seat) this.refreshVisual(seat);
-    }
+    this.refreshAllVisuals();
   }
 
   setHovered(meshName: string | null): void {
@@ -216,7 +216,6 @@ export class SeatManager {
     const available = this.getAllSeats().filter(
       (s) => s.status === "available" && (!preferredCategory || s.category === preferredCategory),
     );
-    // Sweet-spot auditorium acoustics/viewing angle: center X ≈ 0, Z ≈ 0.4..2.0 (Rows D–E)
     const scored = available
       .map((s) => {
         const dx = Math.abs(s.worldPos.x);
@@ -233,14 +232,29 @@ export class SeatManager {
     for (const seat of this.seatsByMesh.values()) {
       const isSelected = this.selectedMeshNames.has(seat.meshName);
       const isHovered = this.hoveredMeshName === seat.meshName;
-      const targetScale = isSelected ? 1.045 : isHovered && seat.status === "available" ? 1.022 : 1.0;
-      seat.rootObject.scale.x = THREE.MathUtils.lerp(seat.rootObject.scale.x, seat.baseScale.x * targetScale, 0.14);
-      seat.rootObject.scale.y = THREE.MathUtils.lerp(seat.rootObject.scale.y, seat.baseScale.y * targetScale, 0.14);
-      seat.rootObject.scale.z = THREE.MathUtils.lerp(seat.rootObject.scale.z, seat.baseScale.z * targetScale, 0.14);
+      const targetScale = isSelected ? 1.065 : isHovered && seat.status === "available" ? 1.022 : 1.0;
+      seat.rootObject.scale.x = THREE.MathUtils.lerp(seat.rootObject.scale.x, seat.baseScale.x * targetScale, 0.16);
+      seat.rootObject.scale.y = THREE.MathUtils.lerp(seat.rootObject.scale.y, seat.baseScale.y * targetScale, 0.16);
+      seat.rootObject.scale.z = THREE.MathUtils.lerp(seat.rootObject.scale.z, seat.baseScale.z * targetScale, 0.16);
 
       if (isSelected) {
-        seat.upholsteryMat.emissiveIntensity = 0.72 + pulse * 0.24;
+        seat.upholsteryMat.emissiveIntensity = 0.95 + pulse * 0.25;
       }
+    }
+  }
+
+  private refreshAllVisuals(): void {
+    const hasAnySelection = this.selectedMeshNames.size > 0;
+    for (const seat of this.seatsByMesh.values()) {
+      applySeatStateToMaterial(
+        seat.upholsteryMat,
+        seat.status,
+        this.selectedMeshNames.has(seat.meshName),
+        seat.category,
+        this.hoveredMeshName === seat.meshName,
+        PRIORITY_BEST_SEATS.has(seat.seatCode),
+        hasAnySelection,
+      );
     }
   }
 
@@ -251,6 +265,8 @@ export class SeatManager {
       this.selectedMeshNames.has(seat.meshName),
       seat.category,
       this.hoveredMeshName === seat.meshName,
+      PRIORITY_BEST_SEATS.has(seat.seatCode),
+      this.selectedMeshNames.size > 0,
     );
   }
 

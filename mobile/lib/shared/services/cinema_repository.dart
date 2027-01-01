@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../config/app_config.dart';
+import '../../core/utils/pricing_calculator.dart';
 import '../models/cinema_models.dart';
 
 /// Central data repository talking to Supabase PostgreSQL, Auth, Realtime, and Edge Functions.
@@ -234,31 +235,35 @@ class CinemaRepository {
     final codes = seats.map((s) => s.seatCode).toList();
     final bookingCode = 'LUM-${DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase().padLeft(8, '0').substring(0, 8)}';
     try {
-      await _dio.post<dynamic>(
-        '${AppConfig.cinema3dBaseUrl}/api/seats/update',
-        data: {
-          'showId': showId,
-          'seatCodes': codes,
-          'status': 'held',
-          'owner': 'flutter-mobile',
-          'holdSeconds': 300,
-          'bookingCode': bookingCode,
-        },
-      );
+      await _dio
+          .post<dynamic>(
+            '${AppConfig.cinema3dBaseUrl}/api/seats/update',
+            options: Options(
+              sendTimeout: const Duration(milliseconds: 600),
+              receiveTimeout: const Duration(milliseconds: 600),
+            ),
+            data: {
+              'showId': showId,
+              'seatCodes': codes,
+              'status': 'held',
+              'owner': 'flutter-mobile',
+              'holdSeconds': 300,
+              'bookingCode': bookingCode,
+            },
+          )
+          .timeout(const Duration(milliseconds: 700));
     } catch (_) {
-      // Proceed locally if server unreachable
+      // Proceed locally immediately if local dev server is unreachable
     }
-    final subtotal = seats.fold<int>(0, (sum, s) => sum + s.pricePaise);
-    final convenience = seats.length * 3500;
-    final tax = (convenience * 0.18).round();
+    final pricing = CinemaPriceBreakdown.calculate(seats: seats);
     return PendingBooking(
       bookingId: 'local-${DateTime.now().millisecondsSinceEpoch}',
       bookingCode: bookingCode,
       expiresAt: DateTime.now().add(const Duration(minutes: 5)),
-      subtotalPaise: subtotal,
-      convenienceFeePaise: convenience,
-      taxPaise: tax,
-      totalPaise: subtotal + convenience + tax,
+      subtotalPaise: pricing.discountedSubtotalPaise,
+      convenienceFeePaise: pricing.convenienceFeePaise,
+      taxPaise: pricing.taxPaise,
+      totalPaise: pricing.totalPaise,
     );
   }
 
@@ -270,16 +275,22 @@ class CinemaRepository {
   }) async {
     final codes = seats.map((s) => s.seatCode).toList()..sort();
     try {
-      await _dio.post<dynamic>(
-        '${AppConfig.cinema3dBaseUrl}/api/seats/update',
-        data: {
-          'showId': showtime.id,
-          'seatCodes': codes,
-          'status': 'booked',
-          'owner': 'flutter-mobile',
-          'bookingCode': pending.bookingCode,
-        },
-      );
+      await _dio
+          .post<dynamic>(
+            '${AppConfig.cinema3dBaseUrl}/api/seats/update',
+            options: Options(
+              sendTimeout: const Duration(milliseconds: 600),
+              receiveTimeout: const Duration(milliseconds: 600),
+            ),
+            data: {
+              'showId': showtime.id,
+              'seatCodes': codes,
+              'status': 'booked',
+              'owner': 'flutter-mobile',
+              'bookingCode': pending.bookingCode,
+            },
+          )
+          .timeout(const Duration(milliseconds: 700));
     } catch (_) {}
 
     final prefs = await SharedPreferences.getInstance();
@@ -389,6 +400,42 @@ class CinemaRepository {
 
   /// Latest December 2026 Telugu, Hindi & Hollywood theatrical lineup with real bundled posters.
   List<Movie> _sampleCatalogForPreview() => [
+        Movie(
+          id: 't0-ramayanam',
+          slug: 'ramayanam',
+          title: 'Ramayanam',
+          synopsis:
+              'A grand mythological epic directed by Nitesh Tiwari with music by A. R. Rahman & Hans Zimmer, bringing the timeless saga of Dharma and courage to life in IMAX 3D & Dolby Atmos.',
+          posterUrl: 'asset:assets/posters/ramayanam.jpg',
+          backdropUrl: 'asset:assets/posters/ramayanam.jpg',
+          director: 'Nitesh Tiwari',
+          cast: const [
+            CastMember(name: 'Ranbir Kapoor', role: 'Lord Rama'),
+            CastMember(name: 'Sai Pallavi', role: 'Sita'),
+            CastMember(name: 'Yash', role: 'Ravana'),
+          ],
+          genres: const ['Epic', 'Drama'],
+          languages: const ['Telugu', 'Hindi', 'Tamil'],
+          formats: const ['IMAX 3D', 'Dolby Atmos', '2D'],
+          durationMinutes: 174,
+          rating: 9.5,
+          certification: 'UA13+',
+          releaseDate: DateTime(2027, 1, 1),
+          status: 'now_showing',
+          isFeatured: true,
+          isTrending: true,
+          trailers: const [
+            MovieTrailer(
+              id: 'tr-ramayanam',
+              title: 'Rangulu Ranguley — Official 1080p Clip',
+              // Special sentinel mapped exclusively to the bundled local MP4 in Cinema3DScreen!
+              videoUrl: 'local://videos/ramayana.mp4',
+              aspectRatio: 16 / 9,
+              language: 'Telugu',
+              isPrimary: true,
+            ),
+          ],
+        ),
         Movie(
           id: 't1',
           slug: 'reality',
